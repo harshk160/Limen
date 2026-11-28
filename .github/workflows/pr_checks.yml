@@ -44,6 +44,9 @@ jobs:
       - name: Spotless check (ktlint)
         run: ./gradlew spotlessCheck
 
+      - name: Run core module tests
+        run: ./gradlew :libs:core:jvmTest
+
       - name: Run shared module tests
         run: ./gradlew :shared:jvmTest :shared:testAndroidHostTest
 
