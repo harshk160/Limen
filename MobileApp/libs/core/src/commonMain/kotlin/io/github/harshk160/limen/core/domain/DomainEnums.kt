@@ -56,20 +56,19 @@ enum class OrderListSection {
     TIMED_OUT,
 }
 
-fun OrderStatus.listSection(): OrderListSection =
-    when (this) {
-        OrderStatus.CREATED,
-        OrderStatus.APPROVED,
-        OrderStatus.PAYMENT_CONFIRMED,
-        OrderStatus.PREPARING,
-        OrderStatus.READY,
-        -> OrderListSection.ACTIVE
+fun OrderStatus.listSection(): OrderListSection = when (this) {
+    OrderStatus.CREATED,
+    OrderStatus.APPROVED,
+    OrderStatus.PAYMENT_CONFIRMED,
+    OrderStatus.PREPARING,
+    OrderStatus.READY,
+    -> OrderListSection.ACTIVE
 
-        OrderStatus.COMPLETED -> OrderListSection.COMPLETED
+    OrderStatus.COMPLETED -> OrderListSection.COMPLETED
 
-        OrderStatus.APPROVAL_TIMED_OUT,
-        OrderStatus.PAYMENT_TIMED_OUT,
-        OrderStatus.REJECTED,
-        OrderStatus.CANCELLED,
-        -> OrderListSection.TIMED_OUT
-    }
+    OrderStatus.APPROVAL_TIMED_OUT,
+    OrderStatus.PAYMENT_TIMED_OUT,
+    OrderStatus.REJECTED,
+    OrderStatus.CANCELLED,
+    -> OrderListSection.TIMED_OUT
+}
