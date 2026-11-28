@@ -1,6 +1,7 @@
 package io.github.harshk160.limen.server.auth
 
 import io.github.harshk160.limen.core.ErrorResponse
+import io.github.harshk160.limen.core.domain.UserRole
 import io.github.harshk160.limen.core.dto.LoginRequest
 import io.github.harshk160.limen.core.dto.LoginResponse
 import io.github.harshk160.limen.core.dto.MeResponse
@@ -70,25 +71,27 @@ fun Application.authRoutes(
         }
 
         authenticate(JWT_AUTH_NAME) {
-            get("/auth/me") {
-                val principal = call.principal<AuthenticatedUser>()
-                val user = principal?.let { userService.findById(it.userId) }
-                if (user == null) {
+            requireRole(UserRole.BUYER, UserRole.SELLER) {
+                get("/auth/me") {
+                    val principal = call.principal<AuthenticatedUser>()
+                    val user = principal?.let { userService.findById(it.userId) }
+                    if (user == null) {
+                        call.respond(
+                            HttpStatusCode.Unauthorized,
+                            ErrorResponse(code = "UNAUTHORIZED", message = "Authentication required"),
+                        )
+                        return@get
+                    }
                     call.respond(
-                        HttpStatusCode.Unauthorized,
-                        ErrorResponse(code = "UNAUTHORIZED", message = "Authentication required"),
+                        HttpStatusCode.OK,
+                        MeResponse(
+                            userId = user.id,
+                            email = user.email,
+                            displayName = user.displayName,
+                            roles = user.roles,
+                        ),
                     )
-                    return@get
                 }
-                call.respond(
-                    HttpStatusCode.OK,
-                    MeResponse(
-                        userId = user.id,
-                        email = user.email,
-                        displayName = user.displayName,
-                        roles = user.roles,
-                    ),
-                )
             }
         }
     }
