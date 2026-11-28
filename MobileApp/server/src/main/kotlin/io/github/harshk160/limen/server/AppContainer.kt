@@ -1,6 +1,8 @@
 package io.github.harshk160.limen.server
 
 import io.github.harshk160.limen.server.auth.JwtService
+import io.github.harshk160.limen.server.shops.api.ShopService
+import io.github.harshk160.limen.server.shops.createShopService
 import io.github.harshk160.limen.server.users.api.UserService
 import io.github.harshk160.limen.server.users.createUserService
 
@@ -15,4 +17,6 @@ class AppContainer(
         )
 
     val jwtService: JwtService = JwtService(config = config)
+
+    val shopService: ShopService = createShopService()
 }
