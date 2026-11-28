@@ -1,6 +1,8 @@
 package io.github.harshk160.limen.server
 
 import io.github.harshk160.limen.core.ErrorResponse
+import io.github.harshk160.limen.server.auth.authRoutes
+import io.github.harshk160.limen.server.auth.installJwtAuth
 import io.github.harshk160.limen.server.notifications.notificationsModule
 import io.github.harshk160.limen.server.orders.ordersModule
 import io.github.harshk160.limen.server.payments.paymentsModule
@@ -14,6 +16,7 @@ import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -39,7 +42,6 @@ fun Application.module() {
 }
 
 fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
-    @Suppress("UNUSED_VARIABLE")
     val container = AppContainer(config)
 
     install(CallId) {
@@ -63,7 +65,14 @@ fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
 
     install(StatusPages) {
         exception<BadRequestException> { call, cause ->
-            call.application.environment.log.warn("Bad request: ${cause.message}")
+            call.application.environment.log.warn("Bad request: ${cause::class.simpleName}")
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ErrorResponse(code = "BAD_REQUEST", message = "Invalid request"),
+            )
+        }
+        exception<ContentTransformationException> { call, cause ->
+            call.application.environment.log.warn("Content transformation error: ${cause::class.simpleName}")
             call.respond(
                 HttpStatusCode.BadRequest,
                 ErrorResponse(code = "BAD_REQUEST", message = "Invalid request"),
@@ -90,12 +99,21 @@ fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
         }
     }
 
+    installJwtAuth(
+        jwtService = container.jwtService,
+        userService = container.userService,
+    )
+
     routing {
         get("/health") {
             call.respond(HealthResponse(status = "ok"))
         }
     }
 
+    authRoutes(
+        userService = container.userService,
+        jwtService = container.jwtService,
+    )
     usersModule()
     shopsModule()
     ordersModule()

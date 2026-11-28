@@ -1,5 +1,6 @@
 package io.github.harshk160.limen.server
 
+import io.github.harshk160.limen.server.auth.JwtService
 import io.github.harshk160.limen.server.users.api.UserService
 import io.github.harshk160.limen.server.users.createUserService
 
@@ -12,4 +13,6 @@ class AppContainer(
             passwordIterations = config.passwordIterations,
             demoPassword = config.demoPassword,
         )
+
+    val jwtService: JwtService = JwtService(config = config)
 }
