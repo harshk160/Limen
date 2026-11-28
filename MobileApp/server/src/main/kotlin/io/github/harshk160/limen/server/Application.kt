@@ -28,15 +28,22 @@ import org.slf4j.event.Level
 import java.util.UUID
 
 fun main() {
-    val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
-    embeddedServer(Netty, port = port, host = "0.0.0.0", module = Application::module)
-        .start(wait = true)
+    val config = ServerConfig.fromEnv()
+    embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
+        limenModule(config)
+    }.start(wait = true)
 }
 
 fun Application.module() {
+    limenModule()
+}
+
+fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
+    @Suppress("UNUSED_VARIABLE")
+    val container = AppContainer(config)
+
     install(CallId) {
         header(HttpHeaders.XRequestId)
-        replyToHeader(HttpHeaders.XRequestId)
         generate { UUID.randomUUID().toString() }
         verify { it.isNotBlank() && it.length <= 128 }
     }
