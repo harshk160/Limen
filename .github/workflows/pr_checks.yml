@@ -60,6 +60,9 @@ jobs:
       - name: Compile Desktop Kotlin sources
         run: ./gradlew :desktopApp:compileKotlin
 
+      - name: Run server tests
+        run: ./gradlew :server:test
+
       - name: Build Android debug APK
         run: ./gradlew :androidApp:assembleDebug
 
