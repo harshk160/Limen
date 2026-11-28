@@ -25,11 +25,10 @@ data class ServerConfig(
         require(demoPassword.isNotBlank()) { "demoPassword must not be blank" }
     }
 
-    override fun toString(): String =
-        "ServerConfig(port=$port, jwtSecret=<redacted>, jwtIssuer=$jwtIssuer, " +
-            "jwtAudience=$jwtAudience, tokenTtlMillis=$tokenTtlMillis, " +
-            "passwordIterations=$passwordIterations, demoPassword=<redacted>, " +
-            "timeoutPolicy=$timeoutPolicy)"
+    override fun toString(): String = "ServerConfig(port=$port, jwtSecret=<redacted>, jwtIssuer=$jwtIssuer, " +
+        "jwtAudience=$jwtAudience, tokenTtlMillis=$tokenTtlMillis, " +
+        "passwordIterations=$passwordIterations, demoPassword=<redacted>, " +
+        "timeoutPolicy=$timeoutPolicy)"
 
     companion object {
         private val logger = LoggerFactory.getLogger(ServerConfig::class.java)
@@ -75,10 +74,10 @@ data class ServerConfig(
                 passwordIterations = passwordIterations,
                 demoPassword = demoPassword,
                 timeoutPolicy =
-                    TimeoutPolicy(
-                        approvalWindowMillis = approvalSeconds * MILLIS_PER_SECOND,
-                        paymentWindowMillis = paymentSeconds * MILLIS_PER_SECOND,
-                    ),
+                TimeoutPolicy(
+                    approvalWindowMillis = approvalSeconds * MILLIS_PER_SECOND,
+                    paymentWindowMillis = paymentSeconds * MILLIS_PER_SECOND,
+                ),
             )
         }
     }
