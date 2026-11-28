@@ -38,8 +38,7 @@ object OrderStateMachine {
         actor: TransitionActor,
     ): Boolean = Transition(from, to, actor) in allowedTransitions
 
-    fun allowedNext(from: OrderStatus): Set<OrderStatus> =
-        allowedTransitions.filter { it.from == from }.mapTo(mutableSetOf()) { it.to }
+    fun allowedNext(from: OrderStatus): Set<OrderStatus> = allowedTransitions.filter { it.from == from }.mapTo(mutableSetOf()) { it.to }
 
     fun isTerminal(status: OrderStatus): Boolean = status in terminalStatuses
 }
@@ -70,8 +69,7 @@ object PaymentStateMachine {
         to: PaymentStatus,
     ): Boolean = (from to to) in allowedTransitions
 
-    fun allowedNext(from: PaymentStatus): Set<PaymentStatus> =
-        allowedTransitions.filter { it.first == from }.mapTo(mutableSetOf()) { it.second }
+    fun allowedNext(from: PaymentStatus): Set<PaymentStatus> = allowedTransitions.filter { it.first == from }.mapTo(mutableSetOf()) { it.second }
 
     fun isTerminal(status: PaymentStatus): Boolean = status in terminalStatuses
 }
@@ -90,8 +88,7 @@ object SettlementStateMachine {
         to: SettlementStatus,
     ): Boolean = (from to to) in allowedTransitions
 
-    fun allowedNext(from: SettlementStatus): Set<SettlementStatus> =
-        allowedTransitions.filter { it.first == from }.mapTo(mutableSetOf()) { it.second }
+    fun allowedNext(from: SettlementStatus): Set<SettlementStatus> = allowedTransitions.filter { it.first == from }.mapTo(mutableSetOf()) { it.second }
 
     fun isTerminal(status: SettlementStatus): Boolean = status in terminalStatuses
 }
