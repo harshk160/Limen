@@ -60,7 +60,7 @@ private val RoleAuthorizationPlugin =
         }
     }
 
-private data class RoleRouteSelector(
+internal data class RoleRouteSelector(
     private val allowedRoles: Set<UserRole>,
 ) : RouteSelector() {
     override suspend fun evaluate(

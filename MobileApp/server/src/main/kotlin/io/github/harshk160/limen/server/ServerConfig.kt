@@ -18,6 +18,9 @@ data class ServerConfig(
     init {
         require(port in 1..65535) { "port must be in 1..65535, got $port" }
         require(jwtSecret.isNotBlank()) { "jwtSecret must not be blank" }
+        require(jwtSecret.length >= MIN_JWT_SECRET_LENGTH) {
+            "jwtSecret must be at least $MIN_JWT_SECRET_LENGTH characters, got ${jwtSecret.length}"
+        }
         require(jwtIssuer.isNotBlank()) { "jwtIssuer must not be blank" }
         require(jwtAudience.isNotBlank()) { "jwtAudience must not be blank" }
         require(tokenTtlMillis > 0L) { "tokenTtlMillis must be positive" }
@@ -34,6 +37,7 @@ data class ServerConfig(
         private val logger = LoggerFactory.getLogger(ServerConfig::class.java)
         private val secureRandom = SecureRandom()
 
+        const val MIN_JWT_SECRET_LENGTH: Int = 32
         const val DEFAULT_PORT: Int = 8080
         const val DEFAULT_JWT_ISSUER: String = "limen"
         const val DEFAULT_JWT_AUDIENCE: String = "limen-clients"
