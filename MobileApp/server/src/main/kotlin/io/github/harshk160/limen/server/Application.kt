@@ -91,9 +91,9 @@ fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
                 ErrorResponse(code = "BAD_REQUEST", message = "Invalid request"),
             )
         }
-        status(HttpStatusCode.NotFound) { call, status ->
+        unhandled { call ->
             call.respond(
-                status,
+                HttpStatusCode.NotFound,
                 ErrorResponse(code = "NOT_FOUND", message = "Route not found"),
             )
         }
@@ -115,7 +115,7 @@ fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
         jwtService = container.jwtService,
     )
     usersModule()
-    shopsModule()
+    shopsModule(container.shopService)
     ordersModule()
     paymentsModule()
     notificationsModule()
