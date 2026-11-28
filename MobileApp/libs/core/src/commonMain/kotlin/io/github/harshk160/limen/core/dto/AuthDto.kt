@@ -18,8 +18,7 @@ data class LoginResponse(
     val displayName: String,
     val roles: Set<UserRole>,
 ) {
-    override fun toString(): String =
-        "LoginResponse(token=<redacted>, userId=$userId, displayName=$displayName, roles=$roles)"
+    override fun toString(): String = "LoginResponse(token=<redacted>, userId=$userId, displayName=$displayName, roles=$roles)"
 }
 
 @Serializable

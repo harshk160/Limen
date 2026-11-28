@@ -58,12 +58,11 @@ internal class PasswordHasher(
         }
     }
 
-    private fun decodeBase64OrNull(encoded: String): ByteArray? =
-        try {
-            if (encoded.isEmpty()) null else Base64.getDecoder().decode(encoded)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    private fun decodeBase64OrNull(encoded: String): ByteArray? = try {
+        if (encoded.isEmpty()) null else Base64.getDecoder().decode(encoded)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     companion object {
         private const val SCHEME_PREFIX = "pbkdf2-sha256"
