@@ -1,6 +1,15 @@
 package io.github.harshk160.limen.server
 
+import io.github.harshk160.limen.server.users.api.UserService
+import io.github.harshk160.limen.server.users.createUserService
+
 /** Manual composition root for the Limen server (no DI library, per ADR-0004). */
 class AppContainer(
     val config: ServerConfig,
-)
+) {
+    val userService: UserService =
+        createUserService(
+            passwordIterations = config.passwordIterations,
+            demoPassword = config.demoPassword,
+        )
+}
