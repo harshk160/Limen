@@ -35,10 +35,15 @@ fun groupShopOrders(orders: List<OrderDto>): GroupedShopOrders {
     for (order in orders) {
         when (order.status) {
             OrderStatus.CREATED -> newOrders += order
+
             OrderStatus.APPROVED -> waitingForPaymentOrders += order
+
             OrderStatus.PAYMENT_CONFIRMED -> toPrepareOrders += order
+
             OrderStatus.PREPARING -> preparingOrders += order
+
             OrderStatus.READY -> readyOrders += order
+
             OrderStatus.COMPLETED,
             OrderStatus.REJECTED,
             OrderStatus.APPROVAL_TIMED_OUT,

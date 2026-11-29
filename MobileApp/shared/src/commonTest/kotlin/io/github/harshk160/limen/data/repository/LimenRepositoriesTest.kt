@@ -63,6 +63,7 @@ class LimenRepositoriesTest {
     fun setupKoinLogger() {
         TestCapturingLogger.ensureStarted()
     }
+
     @Test
     fun loginStoresSessionSendsBearerTokenUpdatesUserRepositoryAndNeverLogsSecrets() = runTest {
         val secretJwt = "eyJhbGciOiJIUzI1NiJ9.limen-secret-jwt-value-98765.sig"
