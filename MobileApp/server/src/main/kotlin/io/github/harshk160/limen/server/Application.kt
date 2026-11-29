@@ -113,7 +113,11 @@ fun Application.limenModule(
     )
     usersModule()
     shopsModule(container.shopService)
-    ordersModule(container.orderService, container.shopService)
+    ordersModule(
+        orderService = container.orderService,
+        shopService = container.shopService,
+        expiryJobIntervalMillis = config.expiryJobIntervalMillis,
+    )
     paymentsModule()
     notificationsModule()
 
