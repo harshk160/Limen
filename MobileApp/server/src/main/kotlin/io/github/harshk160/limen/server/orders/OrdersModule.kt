@@ -2,11 +2,13 @@ package io.github.harshk160.limen.server.orders
 
 import io.github.harshk160.limen.core.domain.TimeoutPolicy
 import io.github.harshk160.limen.server.ServerClock
+import io.github.harshk160.limen.server.auth.JWT_AUTH_NAME
 import io.github.harshk160.limen.server.orders.api.OrderService
 import io.github.harshk160.limen.server.orders.internal.InMemoryOrderStore
 import io.github.harshk160.limen.server.shops.api.ShopService
 import io.github.harshk160.limen.server.users.api.UserService
 import io.ktor.server.application.Application
+import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 
 fun createOrderService(
@@ -21,8 +23,10 @@ fun createOrderService(
     timeoutPolicy = timeoutPolicy,
 )
 
-fun Application.ordersModule() {
+fun Application.ordersModule(orderService: OrderService) {
     routing {
-        // Order routes will be wired in Phases 5 and 6.
+        authenticate(JWT_AUTH_NAME) {
+            buyerOrderRoutes(orderService)
+        }
     }
 }

@@ -88,12 +88,6 @@ fun Application.limenModule(
                 ErrorResponse(code = "INTERNAL_ERROR", message = "Internal server error"),
             )
         }
-        status(HttpStatusCode.BadRequest) { call, status ->
-            call.respond(
-                status,
-                ErrorResponse(code = "BAD_REQUEST", message = "Invalid request"),
-            )
-        }
         unhandled { call ->
             call.respond(
                 HttpStatusCode.NotFound,
@@ -119,7 +113,7 @@ fun Application.limenModule(
     )
     usersModule()
     shopsModule(container.shopService)
-    ordersModule()
+    ordersModule(container.orderService)
     paymentsModule()
     notificationsModule()
 
