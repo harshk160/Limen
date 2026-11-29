@@ -180,8 +180,9 @@ class AuthRoutesTest {
                 setBody(Json.encodeToString(LoginRequest("buyer1@limen.demo", testConfig.demoPassword)))
             }
         val token = Json.decodeFromString<LoginResponse>(loginResponse.bodyAsText()).token
-        val lastChar = if (token.last() == 'a') 'b' else 'a'
-        val tampered = token.dropLast(1) + lastChar
+        val sigStart = token.lastIndexOf('.') + 1
+        val flippedFirstSigChar = if (token[sigStart] == 'A') 'B' else 'A'
+        val tampered = token.substring(0, sigStart) + flippedFirstSigChar + token.substring(sigStart + 1)
 
         val response =
             client.get("/auth/me") {
