@@ -41,8 +41,11 @@ fun Application.module() {
     limenModule()
 }
 
-fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
-    val container = AppContainer(config)
+fun Application.limenModule(
+    config: ServerConfig = ServerConfig.fromEnv(),
+    clock: ServerClock = SystemServerClock,
+): AppContainer {
+    val container = AppContainer(config = config, clock = clock)
 
     install(CallId) {
         header(HttpHeaders.XRequestId)
@@ -119,6 +122,8 @@ fun Application.limenModule(config: ServerConfig = ServerConfig.fromEnv()) {
     ordersModule()
     paymentsModule()
     notificationsModule()
+
+    return container
 }
 
 @Serializable
