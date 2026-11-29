@@ -75,6 +75,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(projects.libs.core)
             implementation(projects.designsystem)
             api(libs.compose.runtime)
             api(libs.compose.ui)
