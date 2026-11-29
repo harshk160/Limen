@@ -501,6 +501,7 @@ private fun OrderCard(
     val countdownLabel =
         when {
             countdownText == null -> null
+
             order.status == OrderStatus.CREATED ->
                 stringResource(Res.string.shop_dashboard_countdown_approval, countdownText)
 

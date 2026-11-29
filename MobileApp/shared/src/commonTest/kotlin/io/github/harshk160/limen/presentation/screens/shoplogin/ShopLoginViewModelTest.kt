@@ -48,6 +48,7 @@ class ShopLoginViewModelTest {
     fun setUp() {
         TestCapturingLogger.ensureStarted()
     }
+
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()

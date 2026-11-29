@@ -73,6 +73,7 @@ class ShopDashboardViewModel(
     fun onUiEvent(event: ShopDashboardUiEvent) {
         when (event) {
             is ShopDashboardUiEvent.SelectShopStatus -> updateShopStatus(event.status)
+
             ShopDashboardUiEvent.ToggleRecentSection -> {
                 _uiState.update { it.copy(isRecentExpanded = !it.isRecentExpanded) }
             }
