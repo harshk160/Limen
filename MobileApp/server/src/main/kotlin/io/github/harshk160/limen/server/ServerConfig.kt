@@ -15,6 +15,9 @@ data class ServerConfig(
     val demoPassword: String = DEFAULT_DEMO_PASSWORD,
     val timeoutPolicy: TimeoutPolicy = TimeoutPolicy(),
     val expiryJobIntervalMillis: Long = DEFAULT_EXPIRY_JOB_INTERVAL_MILLIS,
+    val platformUpiId: String = DEFAULT_PLATFORM_UPI_ID,
+    val platformPayeeName: String = DEFAULT_PLATFORM_PAYEE_NAME,
+    val simulatedVerificationEnabled: Boolean = DEFAULT_SIMULATED_VERIFICATION_ENABLED,
 ) {
     init {
         require(port in 1..65535) { "port must be in 1..65535, got $port" }
@@ -27,12 +30,16 @@ data class ServerConfig(
         require(tokenTtlMillis > 0L) { "tokenTtlMillis must be positive" }
         require(passwordIterations > 0) { "passwordIterations must be positive" }
         require(demoPassword.isNotBlank()) { "demoPassword must not be blank" }
+        require(platformUpiId.isNotBlank()) { "platformUpiId must not be blank" }
+        require(platformPayeeName.isNotBlank()) { "platformPayeeName must not be blank" }
     }
 
     override fun toString(): String = "ServerConfig(port=$port, jwtSecret=<redacted>, jwtIssuer=$jwtIssuer, " +
         "jwtAudience=$jwtAudience, tokenTtlMillis=$tokenTtlMillis, " +
         "passwordIterations=$passwordIterations, demoPassword=<redacted>, " +
-        "timeoutPolicy=$timeoutPolicy, expiryJobIntervalMillis=$expiryJobIntervalMillis)"
+        "timeoutPolicy=$timeoutPolicy, expiryJobIntervalMillis=$expiryJobIntervalMillis, " +
+        "platformUpiId=$platformUpiId, platformPayeeName=$platformPayeeName, " +
+        "simulatedVerificationEnabled=$simulatedVerificationEnabled)"
 
     companion object {
         private val logger = LoggerFactory.getLogger(ServerConfig::class.java)
@@ -48,6 +55,9 @@ data class ServerConfig(
         const val DEFAULT_APPROVAL_WINDOW_SECONDS: Long = 180L
         const val DEFAULT_PAYMENT_WINDOW_SECONDS: Long = 300L
         const val DEFAULT_EXPIRY_JOB_INTERVAL_MILLIS: Long = 5_000L
+        const val DEFAULT_PLATFORM_UPI_ID: String = "demo@upi"
+        const val DEFAULT_PLATFORM_PAYEE_NAME: String = "Limen"
+        const val DEFAULT_SIMULATED_VERIFICATION_ENABLED: Boolean = true
 
         private const val MILLIS_PER_SECOND: Long = 1_000L
         private const val MILLIS_PER_MINUTE: Long = 60_000L
@@ -74,6 +84,15 @@ data class ServerConfig(
                 env["LIMEN_PAYMENT_WINDOW_SECONDS"]?.toLongOrNull() ?: DEFAULT_PAYMENT_WINDOW_SECONDS
             val expiryJobIntervalMillis =
                 env["LIMEN_EXPIRY_JOB_INTERVAL_MILLIS"]?.toLongOrNull() ?: DEFAULT_EXPIRY_JOB_INTERVAL_MILLIS
+            val platformUpiId = env["LIMEN_PLATFORM_UPI_ID"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PLATFORM_UPI_ID
+            val platformPayeeName =
+                env["LIMEN_PLATFORM_UPI_NAME"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PLATFORM_PAYEE_NAME
+            val simulatedVerificationEnabled =
+                env["LIMEN_SIMULATED_VERIFICATION"]
+                    ?.trim()
+                    ?.lowercase()
+                    ?.toBooleanStrictOrNull()
+                    ?: DEFAULT_SIMULATED_VERIFICATION_ENABLED
 
             return ServerConfig(
                 port = port,
@@ -87,6 +106,9 @@ data class ServerConfig(
                     paymentWindowMillis = paymentSeconds * MILLIS_PER_SECOND,
                 ),
                 expiryJobIntervalMillis = expiryJobIntervalMillis,
+                platformUpiId = platformUpiId,
+                platformPayeeName = platformPayeeName,
+                simulatedVerificationEnabled = simulatedVerificationEnabled,
             )
         }
     }

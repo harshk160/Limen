@@ -3,6 +3,8 @@ package io.github.harshk160.limen.server
 import io.github.harshk160.limen.server.auth.JwtService
 import io.github.harshk160.limen.server.orders.api.OrderService
 import io.github.harshk160.limen.server.orders.createOrderService
+import io.github.harshk160.limen.server.payments.api.PaymentService
+import io.github.harshk160.limen.server.payments.createPaymentService
 import io.github.harshk160.limen.server.shops.api.ShopService
 import io.github.harshk160.limen.server.shops.createShopService
 import io.github.harshk160.limen.server.users.api.UserService
@@ -29,5 +31,12 @@ class AppContainer(
             userService = userService,
             clock = clock,
             timeoutPolicy = config.timeoutPolicy,
+        )
+
+    val paymentService: PaymentService =
+        createPaymentService(
+            orderService = orderService,
+            config = config,
+            clock = clock,
         )
 }

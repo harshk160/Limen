@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -26,6 +27,9 @@ class ServerConfigTest {
         assertEquals("limen-demo-1234", configA.demoPassword)
         assertEquals(TimeoutPolicy(180_000L, 300_000L), configA.timeoutPolicy)
         assertEquals(5_000L, configA.expiryJobIntervalMillis)
+        assertEquals("demo@upi", configA.platformUpiId)
+        assertEquals("Limen", configA.platformPayeeName)
+        assertTrue(configA.simulatedVerificationEnabled)
         assertTrue(configA.jwtSecret.length >= ServerConfig.MIN_JWT_SECRET_LENGTH)
         assertNotEquals(configA.jwtSecret, configB.jwtSecret)
     }
@@ -44,6 +48,9 @@ class ServerConfigTest {
                     "LIMEN_APPROVAL_WINDOW_SECONDS" to "45",
                     "LIMEN_PAYMENT_WINDOW_SECONDS" to "90",
                     "LIMEN_EXPIRY_JOB_INTERVAL_MILLIS" to "250",
+                    "LIMEN_PLATFORM_UPI_ID" to "merchant@okaxis",
+                    "LIMEN_PLATFORM_UPI_NAME" to "Limen Campus",
+                    "LIMEN_SIMULATED_VERIFICATION" to "false",
                 ),
             )
 
@@ -54,6 +61,9 @@ class ServerConfigTest {
         assertEquals("custom-demo-pass", config.demoPassword)
         assertEquals(TimeoutPolicy(45_000L, 90_000L), config.timeoutPolicy)
         assertEquals(250L, config.expiryJobIntervalMillis)
+        assertEquals("merchant@okaxis", config.platformUpiId)
+        assertEquals("Limen Campus", config.platformPayeeName)
+        assertFalse(config.simulatedVerificationEnabled)
     }
 
     @Test
@@ -66,7 +76,7 @@ class ServerConfigTest {
     }
 
     @Test
-    fun rejectsJwtSecretShorterThan32Characters() {
+    fun rejectsJwtSecretShorterThan32CharactersAndBlankPaymentIdentity() {
         val shortDirect =
             assertFailsWith<IllegalArgumentException> {
                 ServerConfig(
@@ -81,6 +91,21 @@ class ServerConfigTest {
                 ServerConfig.fromEnv(mapOf("LIMEN_JWT_SECRET" to "too-short-secret"))
             }
         assertTrue(shortFromEnv.message.orEmpty().contains("32"))
+
+        assertFailsWith<IllegalArgumentException> {
+            ServerConfig(
+                jwtSecret = "valid-signing-key-at-least-32-characters",
+                passwordIterations = 1_000,
+                platformUpiId = "   ",
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ServerConfig(
+                jwtSecret = "valid-signing-key-at-least-32-characters",
+                passwordIterations = 1_000,
+                platformPayeeName = "",
+            )
+        }
     }
 
     @Test
@@ -99,7 +124,7 @@ class ServerConfigTest {
     }
 
     @Test
-    fun limenModuleAcceptsCustomConfigAndFakeClock() = testApplication {
+    fun limenModuleAcceptsCustomConfigAndFakeClockAndWiresPaymentService() = testApplication {
         val testConfig =
             ServerConfig(
                 jwtSecret = "test-signing-key-for-unit-tests-32-chars",
@@ -116,6 +141,7 @@ class ServerConfigTest {
         val response = client.get("/health")
         assertEquals(HttpStatusCode.OK, response.status)
         assertSame(fakeClock, container.clock)
+        assertNotNull(container.paymentService)
         assertEquals(10_000L, container.clock.nowMillis())
 
         fakeClock.advanceBy(2_500L)
