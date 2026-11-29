@@ -23,10 +23,14 @@ fun createOrderService(
     timeoutPolicy = timeoutPolicy,
 )
 
-fun Application.ordersModule(orderService: OrderService) {
+fun Application.ordersModule(
+    orderService: OrderService,
+    shopService: ShopService,
+) {
     routing {
         authenticate(JWT_AUTH_NAME) {
             buyerOrderRoutes(orderService)
+            shopOrderRoutes(orderService, shopService)
         }
     }
 }

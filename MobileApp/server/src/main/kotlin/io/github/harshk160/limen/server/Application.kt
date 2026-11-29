@@ -113,7 +113,7 @@ fun Application.limenModule(
     )
     usersModule()
     shopsModule(container.shopService)
-    ordersModule(container.orderService)
+    ordersModule(container.orderService, container.shopService)
     paymentsModule()
     notificationsModule()
 
