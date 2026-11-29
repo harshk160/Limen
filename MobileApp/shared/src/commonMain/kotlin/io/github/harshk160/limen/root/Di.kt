@@ -5,12 +5,21 @@ import io.github.harshk160.limen.data.BackgroundExecutor
 import io.github.harshk160.limen.data.repository.CreditRepository
 import io.github.harshk160.limen.data.repository.GenerationRepository
 import io.github.harshk160.limen.data.repository.SubscriptionRepository
+import io.github.harshk160.limen.core.payment.PaymentRepository
+import io.github.harshk160.limen.data.repository.AuthRepository
+import io.github.harshk160.limen.data.repository.OrderRepository
+import io.github.harshk160.limen.data.repository.RemotePaymentRepository
+import io.github.harshk160.limen.data.repository.ShopRepository
 import io.github.harshk160.limen.data.repository.UserRepository
 import io.github.harshk160.limen.data.source.ai.ReplicateGenerationProvider
 import io.github.harshk160.limen.data.source.preferences.PreferencesDataStoreProvider
 import io.github.harshk160.limen.data.source.preferences.UserPreferences
 import io.github.harshk160.limen.data.source.preferences.UserPreferencesImpl
 import io.github.harshk160.limen.data.source.remote.HttpClientFactory
+import io.github.harshk160.limen.data.source.remote.LimenApiClient
+import io.github.harshk160.limen.data.source.remote.LimenHttpClientFactory
+import io.github.harshk160.limen.data.source.remote.ServerEndpointStore
+import io.github.harshk160.limen.data.source.remote.SessionStore
 import io.github.harshk160.limen.data.source.remote.apiservices.ApiService
 import io.github.harshk160.limen.data.source.remote.apiservices.TemporaryFileUploadApiService
 import io.github.harshk160.limen.data.source.remote.apiservices.ai.AiTransport
@@ -73,6 +82,18 @@ private val dataModule = module {
     // registered later would silently collide with this one.
     single { UserPreferencesImpl(get<PreferencesDataStoreProvider>().providePreferencesDataStore()) } bind UserPreferences::class
 
+    // Limen backend remote source (dedicated HttpClient without Logging plugin)
+    singleOf(::SessionStore)
+    single { ServerEndpointStore() }
+    single(named("limenHttpClient")) { LimenHttpClientFactory.create() }
+    single {
+        LimenApiClient(
+            httpClient = get(named("limenHttpClient")),
+            endpointStore = get(),
+            sessionStore = get(),
+        )
+    }
+
     // Remote source
     single { HttpClientFactory.default() }
     single(named("aiDirectClient")) { HttpClientFactory.noAuth() }
@@ -115,7 +136,11 @@ private val dataModule = module {
     } bind SubscriptionProviderUi::class
 
     // Repositories
-    single { UserRepository(get(), get(), get(), get()) }
+    single { UserRepository(get(), get(), get(), get<ApplicationScope>(), get()) }
+    singleOf(::AuthRepository)
+    singleOf(::ShopRepository)
+    singleOf(::OrderRepository)
+    singleOf(::RemotePaymentRepository) bind PaymentRepository::class
     single { SubscriptionRepository(get(), get(), get(), get()) }
     single { GenerationRepository(get(), get(), get(), get(), get(), get(), get()) }
 
