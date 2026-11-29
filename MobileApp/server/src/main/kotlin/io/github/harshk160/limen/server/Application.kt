@@ -118,7 +118,7 @@ fun Application.limenModule(
         shopService = container.shopService,
         expiryJobIntervalMillis = config.expiryJobIntervalMillis,
     )
-    paymentsModule()
+    paymentsModule(container.paymentService, container.shopService)
     notificationsModule()
 
     return container
