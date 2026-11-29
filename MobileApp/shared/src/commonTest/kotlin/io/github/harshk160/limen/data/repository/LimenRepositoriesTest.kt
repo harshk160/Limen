@@ -33,7 +33,7 @@ import io.github.harshk160.limen.data.source.remote.SessionStore
 import io.github.harshk160.limen.subscription.api.NoOpSubscriptionProvider
 import io.github.harshk160.limen.util.ApplicationScope
 import io.github.harshk160.limen.util.analytics.NoImplAnalytics
-import io.github.harshk160.limen.util.logging.Logger
+import io.github.harshk160.limen.util.logging.TestCapturingLogger
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
@@ -47,9 +47,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
-import org.koin.dsl.module
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,56 +57,12 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LimenRepositoriesTest {
-    private object CapturingLogger : Logger {
-        val messages = mutableListOf<String>()
-
-        fun clear() {
-            messages.clear()
-        }
-
-        override fun initialize(isDebug: Boolean) {}
-
-        override fun e(
-            message: String,
-            throwable: Throwable?,
-            tag: String?,
-        ) {
-            messages += "E:$message:${throwable?.message.orEmpty()}"
-        }
-
-        override fun d(
-            message: String,
-            throwable: Throwable?,
-            tag: String?,
-        ) {
-            messages += "D:$message:${throwable?.message.orEmpty()}"
-        }
-
-        override fun i(
-            message: String,
-            throwable: Throwable?,
-            tag: String?,
-        ) {
-            messages += "I:$message:${throwable?.message.orEmpty()}"
-        }
-    }
-
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 
     @BeforeTest
     fun setupKoinLogger() {
-        CapturingLogger.clear()
-        if (GlobalContext.getOrNull() == null) {
-            startKoin {
-                modules(
-                    module {
-                        single<Logger> { CapturingLogger }
-                    },
-                )
-            }
-        }
+        TestCapturingLogger.ensureStarted()
     }
-
     @Test
     fun loginStoresSessionSendsBearerTokenUpdatesUserRepositoryAndNeverLogsSecrets() = runTest {
         val secretJwt = "eyJhbGciOiJIUzI1NiJ9.limen-secret-jwt-value-98765.sig"
@@ -197,14 +150,14 @@ class LimenRepositoriesTest {
         assertEquals("NOT_FOUND", apiErr.code)
 
         // Confirm logs were captured and contain neither the JWT nor the password.
-        assertTrue(CapturingLogger.messages.isNotEmpty(), "Expected BackgroundExecutor to log the failure")
+        assertTrue(TestCapturingLogger.messages.isNotEmpty(), "Expected BackgroundExecutor to log the failure")
         assertTrue(
-            CapturingLogger.messages.none { it.contains(secretJwt) },
-            "JWT leaked into logs: ${CapturingLogger.messages}",
+            TestCapturingLogger.messages.none { it.contains(secretJwt) },
+            "JWT leaked into logs: ${TestCapturingLogger.messages}",
         )
         assertTrue(
-            CapturingLogger.messages.none { it.contains(secretPassword) },
-            "Password leaked into logs: ${CapturingLogger.messages}",
+            TestCapturingLogger.messages.none { it.contains(secretPassword) },
+            "Password leaked into logs: ${TestCapturingLogger.messages}",
         )
 
         // Logout clears both SessionStore and UserRepository.
@@ -236,7 +189,7 @@ class LimenRepositoriesTest {
         assertEquals("INVALID_CREDENTIALS", err.code)
         assertEquals("Invalid email or password", err.message)
         assertNull(sessionStore.session.value)
-        assertTrue(CapturingLogger.messages.none { it.contains("wrong-password-123") })
+        assertTrue(TestCapturingLogger.messages.none { it.contains("wrong-password-123") })
     }
 
     @Test

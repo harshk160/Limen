@@ -61,4 +61,11 @@ data class GenerationResultScreenRoute(val id: String) : ScreenRoute
 @SerialName("Paywall")
 data class PaywallScreenRoute(val placementId: String? = null) : ScreenRoute
 
+@Serializable
+@SerialName("ShopLogin")
+data class ShopLoginScreenRoute(val sessionExpired: Boolean = false) : ScreenRoute
+
+@Serializable
+@SerialName("ShopDashboard")
+data object ShopDashboardScreenRoute : ScreenRoute
 // Add new routes below — generate_screen.sh inserts here.
