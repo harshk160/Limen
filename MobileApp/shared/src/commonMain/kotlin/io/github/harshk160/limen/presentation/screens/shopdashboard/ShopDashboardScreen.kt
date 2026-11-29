@@ -1,0 +1,728 @@
+package io.github.harshk160.limen.presentation.screens.shopdashboard
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.ShopStatus
+import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.ShopDto
+import io.github.harshk160.limen.core.money.Money
+import io.github.harshk160.limen.core.money.OrderLine
+import io.github.harshk160.limen.core.money.calculateOrderAmounts
+import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.theme.AppTheme
+import io.github.harshk160.limen.generated.resources.Res
+import io.github.harshk160.limen.generated.resources.btn_hide
+import io.github.harshk160.limen.generated.resources.btn_show
+import io.github.harshk160.limen.generated.resources.order_status_approval_timed_out
+import io.github.harshk160.limen.generated.resources.order_status_approved
+import io.github.harshk160.limen.generated.resources.order_status_cancelled
+import io.github.harshk160.limen.generated.resources.order_status_completed
+import io.github.harshk160.limen.generated.resources.order_status_created
+import io.github.harshk160.limen.generated.resources.order_status_payment_confirmed
+import io.github.harshk160.limen.generated.resources.order_status_payment_timed_out
+import io.github.harshk160.limen.generated.resources.order_status_preparing
+import io.github.harshk160.limen.generated.resources.order_status_ready
+import io.github.harshk160.limen.generated.resources.order_status_rejected
+import io.github.harshk160.limen.generated.resources.shop_dashboard_col_empty
+import io.github.harshk160.limen.generated.resources.shop_dashboard_col_new
+import io.github.harshk160.limen.generated.resources.shop_dashboard_col_preparing
+import io.github.harshk160.limen.generated.resources.shop_dashboard_col_ready
+import io.github.harshk160.limen.generated.resources.shop_dashboard_col_to_prepare
+import io.github.harshk160.limen.generated.resources.shop_dashboard_col_waiting_payment
+import io.github.harshk160.limen.generated.resources.shop_dashboard_connection_lost
+import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_approval
+import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_payment
+import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
+import io.github.harshk160.limen.generated.resources.shop_dashboard_loading
+import io.github.harshk160.limen.generated.resources.shop_dashboard_logout
+import io.github.harshk160.limen.generated.resources.shop_dashboard_order_id
+import io.github.harshk160.limen.generated.resources.shop_dashboard_order_line
+import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_empty
+import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_title
+import io.github.harshk160.limen.generated.resources.shop_dashboard_status_label
+import io.github.harshk160.limen.generated.resources.shop_dashboard_you_receive
+import io.github.harshk160.limen.generated.resources.shop_login_title
+import io.github.harshk160.limen.generated.resources.shop_status_accepting
+import io.github.harshk160.limen.generated.resources.shop_status_paused
+import io.github.harshk160.limen.generated.resources.shop_status_rush
+import io.github.harshk160.limen.presentation.util.OrderCountdown
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import kotlin.time.TimeSource
+
+private const val COUNTDOWN_TICK_MILLIS: Long = 1_000L
+private const val BOARD_COLUMN_COUNT: Int = 5
+
+@Composable
+fun ShopDashboardScreen(
+    viewModel: ShopDashboardViewModel,
+    onLoggedOut: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.isLoggedOut) {
+        if (uiState.isLoggedOut) {
+            viewModel.onLogoutHandled()
+            onLoggedOut()
+        }
+    }
+
+    DisposableEffect(viewModel) {
+        viewModel.startPolling()
+        onDispose {
+            viewModel.stopPolling()
+        }
+    }
+
+    // Track local monotonic elapsed time since the most recent successful poll so countdowns
+    // tick every second using the server's clock (never the device wall clock alone).
+    val pollMark = remember(uiState.pollRevision) { TimeSource.Monotonic.markNow() }
+    var elapsedSincePollMillis by remember(uiState.pollRevision) { mutableStateOf(0L) }
+
+    LaunchedEffect(pollMark) {
+        while (true) {
+            elapsedSincePollMillis = pollMark.elapsedNow().inWholeMilliseconds
+            delay(COUNTDOWN_TICK_MILLIS)
+        }
+    }
+
+    ShopDashboardScreen(
+        uiState = uiState,
+        elapsedSincePollMillis = elapsedSincePollMillis,
+        onUiEvent = viewModel::onUiEvent,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun ShopDashboardScreen(
+    uiState: ShopDashboardUiState,
+    elapsedSincePollMillis: Long,
+    onUiEvent: (ShopDashboardUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxSize().background(AppTheme.colors.background),
+    ) {
+        ShopDashboardTopBar(
+            shopName = uiState.shop?.name ?: stringResource(Res.string.shop_login_title),
+            displayName = uiState.signedInDisplayName,
+            selectedStatus = uiState.selectedStatus,
+            isStatusUpdating = uiState.isStatusUpdating,
+            canChangeStatus = uiState.shop != null && !uiState.isStatusUpdating,
+            onSelectStatus = { onUiEvent(ShopDashboardUiEvent.SelectShopStatus(it)) },
+            onLogout = { onUiEvent(ShopDashboardUiEvent.Logout) },
+        )
+
+        Divider()
+
+        AnimatedVisibility(visible = uiState.isConnectionLost) {
+            DashboardBanner(
+                text = stringResource(Res.string.shop_dashboard_connection_lost),
+                onDismiss = null,
+            )
+        }
+
+        uiState.statusErrorMessage?.let { message ->
+            DashboardBanner(
+                text = message,
+                onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissStatusError) },
+            )
+        }
+
+        if (uiState.isLoading) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(color = AppTheme.colors.primary)
+                    Text(
+                        text = stringResource(Res.string.shop_dashboard_loading),
+                        style = AppTheme.typography.bodyMedium,
+                        color = AppTheme.colors.text.secondary,
+                    )
+                }
+            }
+        } else {
+            OrderBoardColumns(
+                groupedOrders = uiState.groupedOrders,
+                elapsedSincePollMillis = elapsedSincePollMillis,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+
+            Divider()
+
+            RecentOrdersSection(
+                recentOrders = uiState.groupedOrders.recentOrders,
+                isExpanded = uiState.isRecentExpanded,
+                elapsedSincePollMillis = elapsedSincePollMillis,
+                onToggleExpanded = { onUiEvent(ShopDashboardUiEvent.ToggleRecentSection) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShopDashboardTopBar(
+    shopName: String,
+    displayName: String,
+    selectedStatus: ShopStatus?,
+    isStatusUpdating: Boolean,
+    canChangeStatus: Boolean,
+    onSelectStatus: (ShopStatus) -> Unit,
+    onLogout: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = AppTheme.colors.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = shopName,
+                    style = AppTheme.typography.h5,
+                    fontWeight = FontWeight.Bold,
+                    color = AppTheme.colors.text.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (displayName.isNotBlank()) {
+                    Text(
+                        text = displayName,
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.text.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.shop_dashboard_status_label),
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.text.secondary,
+                )
+                ShopStatusChips(
+                    selectedStatus = selectedStatus,
+                    enabled = canChangeStatus,
+                    onSelectStatus = onSelectStatus,
+                )
+                if (isStatusUpdating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = AppTheme.colors.primary,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            OutlinedButton(
+                onClick = onLogout,
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text(text = stringResource(Res.string.shop_dashboard_logout))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopStatusChips(
+    selectedStatus: ShopStatus?,
+    enabled: Boolean,
+    onSelectStatus: (ShopStatus) -> Unit,
+) {
+    val statuses =
+        remember {
+            listOf(
+                ShopStatus.ACCEPTING to Res.string.shop_status_accepting,
+                ShopStatus.PAUSED to Res.string.shop_status_paused,
+                ShopStatus.RUSH to Res.string.shop_status_rush,
+            )
+        }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        statuses.forEach { (status, labelRes) ->
+            val selected = selectedStatus == status
+            FilterChip(
+                selected = selected,
+                onClick = { onSelectStatus(status) },
+                enabled = enabled,
+                label = {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                },
+                colors =
+                FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = AppTheme.colors.primary,
+                    selectedLabelColor = AppTheme.colors.onPrimary,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardBanner(
+    text: String,
+    onDismiss: (() -> Unit)?,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = AppTheme.colors.status.errorContainer,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = text,
+                style = AppTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = AppTheme.colors.status.error,
+                modifier = Modifier.weight(1f),
+            )
+            if (onDismiss != null) {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(Res.string.shop_dashboard_dismiss),
+                        color = AppTheme.colors.status.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrderBoardColumns(
+    groupedOrders: GroupedShopOrders,
+    elapsedSincePollMillis: Long,
+    modifier: Modifier = Modifier,
+) {
+    val columns =
+        listOf(
+            OrderBoardColumnData(
+                title = stringResource(Res.string.shop_dashboard_col_new),
+                orders = groupedOrders.newOrders,
+            ),
+            OrderBoardColumnData(
+                title = stringResource(Res.string.shop_dashboard_col_waiting_payment),
+                orders = groupedOrders.waitingForPaymentOrders,
+            ),
+            OrderBoardColumnData(
+                title = stringResource(Res.string.shop_dashboard_col_to_prepare),
+                orders = groupedOrders.toPrepareOrders,
+            ),
+            OrderBoardColumnData(
+                title = stringResource(Res.string.shop_dashboard_col_preparing),
+                orders = groupedOrders.preparingOrders,
+            ),
+            OrderBoardColumnData(
+                title = stringResource(Res.string.shop_dashboard_col_ready),
+                orders = groupedOrders.readyOrders,
+            ),
+        )
+
+    BoxWithConstraints(modifier = modifier.padding(16.dp)) {
+        val spacing = 12.dp
+        val totalSpacing = spacing * (BOARD_COLUMN_COUNT - 1)
+        val columnWidth = ((maxWidth - totalSpacing) / BOARD_COLUMN_COUNT).coerceAtLeast(216.dp)
+
+        Row(
+            modifier = Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            columns.forEach { column ->
+                OrderBoardColumn(
+                    title = column.title,
+                    orders = column.orders,
+                    elapsedSincePollMillis = elapsedSincePollMillis,
+                    modifier = Modifier.width(columnWidth).fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+private data class OrderBoardColumnData(
+    val title: String,
+    val orders: List<OrderDto>,
+)
+
+@Composable
+private fun OrderBoardColumn(
+    title: String,
+    orders: List<OrderDto>,
+    elapsedSincePollMillis: Long,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = AppTheme.colors.surfaceContainer,
+        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.4f)),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = title,
+                    style = AppTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AppTheme.colors.text.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = AppTheme.colors.primary.copy(alpha = 0.12f),
+                ) {
+                    Text(
+                        text = orders.size.toString(),
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppTheme.colors.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Divider()
+
+            if (orders.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_dashboard_col_empty),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.text.secondary,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(orders, key = { it.id }) { order ->
+                        OrderCard(
+                            order = order,
+                            elapsedSincePollMillis = elapsedSincePollMillis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrderCard(
+    order: OrderDto,
+    elapsedSincePollMillis: Long,
+    modifier: Modifier = Modifier,
+) {
+    val countdownText = OrderCountdown.formatForOrder(order, elapsedSincePollMillis)
+    val countdownLabel =
+        when {
+            countdownText == null -> null
+            order.status == OrderStatus.CREATED ->
+                stringResource(Res.string.shop_dashboard_countdown_approval, countdownText)
+
+            order.status == OrderStatus.APPROVED ->
+                stringResource(Res.string.shop_dashboard_countdown_payment, countdownText)
+
+            else -> null
+        }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = AppTheme.colors.background,
+        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text =
+                    stringResource(
+                        Res.string.shop_dashboard_order_id,
+                        OrderCountdown.shortOrderId(order.id),
+                    ),
+                    style = AppTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AppTheme.colors.text.primary,
+                )
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = AppTheme.colors.surfaceContainer,
+                ) {
+                    Text(
+                        text = stringResource(orderStatusLabelRes(order.status)),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.text.secondary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = order.buyerName,
+                style = AppTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = AppTheme.colors.text.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                order.lines.forEach { line ->
+                    Text(
+                        text = stringResource(Res.string.shop_dashboard_order_line, line.name, line.quantity),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.text.secondary,
+                    )
+                }
+            }
+
+            Divider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.shop_dashboard_you_receive),
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.text.secondary,
+                )
+                Text(
+                    text = order.amounts.shopPayable.format(),
+                    style = AppTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AppTheme.colors.text.primary,
+                )
+            }
+
+            if (countdownLabel != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(6.dp),
+                    color = AppTheme.colors.primary.copy(alpha = 0.1f),
+                ) {
+                    Text(
+                        text = countdownLabel,
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppTheme.colors.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentOrdersSection(
+    recentOrders: List<OrderDto>,
+    isExpanded: Boolean,
+    elapsedSincePollMillis: Long,
+    onToggleExpanded: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = AppTheme.colors.surfaceContainer,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.shop_dashboard_recent_title, recentOrders.size),
+                    style = AppTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppTheme.colors.text.primary,
+                )
+                TextButton(onClick = onToggleExpanded) {
+                    Text(
+                        text = stringResource(if (isExpanded) Res.string.btn_hide else Res.string.btn_show),
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = isExpanded) {
+                if (recentOrders.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.shop_dashboard_recent_empty),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.text.secondary,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                } else {
+                    Row(
+                        modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        recentOrders.forEach { order ->
+                            OrderCard(
+                                order = order,
+                                elapsedSincePollMillis = elapsedSincePollMillis,
+                                modifier = Modifier.width(240.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun orderStatusLabelRes(status: OrderStatus): StringResource = when (status) {
+    OrderStatus.CREATED -> Res.string.order_status_created
+    OrderStatus.APPROVED -> Res.string.order_status_approved
+    OrderStatus.PAYMENT_CONFIRMED -> Res.string.order_status_payment_confirmed
+    OrderStatus.PREPARING -> Res.string.order_status_preparing
+    OrderStatus.READY -> Res.string.order_status_ready
+    OrderStatus.COMPLETED -> Res.string.order_status_completed
+    OrderStatus.REJECTED -> Res.string.order_status_rejected
+    OrderStatus.APPROVAL_TIMED_OUT -> Res.string.order_status_approval_timed_out
+    OrderStatus.PAYMENT_TIMED_OUT -> Res.string.order_status_payment_timed_out
+    OrderStatus.CANCELLED -> Res.string.order_status_cancelled
+}
+
+@Preview
+@Composable
+private fun ShopDashboardScreenPreview() {
+    val lines = listOf(OrderLine("shop-1-item-2", "Masala Dosa", Money(8_000L), 2))
+    val previewOrder =
+        OrderDto(
+            id = "ord-demo-ab1234",
+            shopId = "shop-1",
+            shopName = "Campus Canteen",
+            buyerId = "u-buyer-1",
+            buyerName = "Buyer One",
+            status = OrderStatus.CREATED,
+            lines = lines,
+            amounts = calculateOrderAmounts(lines),
+            createdAtMillis = 1_000L,
+            statusSinceMillis = 1_000L,
+            serverNowMillis = 10_000L,
+            approvalDeadlineMillis = 190_000L,
+            paymentDeadlineMillis = null,
+            otp = null,
+        )
+    AppTheme {
+        ShopDashboardScreen(
+            uiState =
+            ShopDashboardUiState(
+                isLoading = false,
+                shop =
+                ShopDto(
+                    id = "shop-1",
+                    name = "Campus Canteen",
+                    description = "Main canteen",
+                    latitude = 30.7333,
+                    longitude = 76.7794,
+                    status = ShopStatus.ACCEPTING,
+                    avgPrepMinutes = 10,
+                ),
+                signedInDisplayName = "Campus Canteen Owner",
+                selectedStatus = ShopStatus.ACCEPTING,
+                groupedOrders = groupShopOrders(listOf(previewOrder)),
+            ),
+            elapsedSincePollMillis = 1_000L,
+            onUiEvent = {},
+        )
+    }
+}
