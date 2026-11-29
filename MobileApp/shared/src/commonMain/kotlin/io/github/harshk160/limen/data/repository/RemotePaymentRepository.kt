@@ -15,10 +15,9 @@ class RemotePaymentRepository(
     private val apiClient: LimenApiClient,
     private val backgroundExecutor: BackgroundExecutor = BackgroundExecutor.IO,
 ) : PaymentRepository {
-    override suspend fun createPayment(orderId: String): Result<CreatePaymentResponse> =
-        backgroundExecutor.execute {
-            Result.success(apiClient.createPayment(orderId))
-        }
+    override suspend fun createPayment(orderId: String): Result<CreatePaymentResponse> = backgroundExecutor.execute {
+        Result.success(apiClient.createPayment(orderId))
+    }
 
     override suspend fun reportPayment(
         attemptId: String,
