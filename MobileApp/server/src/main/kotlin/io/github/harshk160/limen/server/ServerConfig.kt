@@ -14,6 +14,7 @@ data class ServerConfig(
     val passwordIterations: Int = DEFAULT_PBKDF2_ITERATIONS,
     val demoPassword: String = DEFAULT_DEMO_PASSWORD,
     val timeoutPolicy: TimeoutPolicy = TimeoutPolicy(),
+    val expiryJobIntervalMillis: Long = DEFAULT_EXPIRY_JOB_INTERVAL_MILLIS,
 ) {
     init {
         require(port in 1..65535) { "port must be in 1..65535, got $port" }
@@ -31,7 +32,7 @@ data class ServerConfig(
     override fun toString(): String = "ServerConfig(port=$port, jwtSecret=<redacted>, jwtIssuer=$jwtIssuer, " +
         "jwtAudience=$jwtAudience, tokenTtlMillis=$tokenTtlMillis, " +
         "passwordIterations=$passwordIterations, demoPassword=<redacted>, " +
-        "timeoutPolicy=$timeoutPolicy)"
+        "timeoutPolicy=$timeoutPolicy, expiryJobIntervalMillis=$expiryJobIntervalMillis)"
 
     companion object {
         private val logger = LoggerFactory.getLogger(ServerConfig::class.java)
@@ -46,6 +47,7 @@ data class ServerConfig(
         const val DEFAULT_DEMO_PASSWORD: String = "limen-demo-1234"
         const val DEFAULT_APPROVAL_WINDOW_SECONDS: Long = 180L
         const val DEFAULT_PAYMENT_WINDOW_SECONDS: Long = 300L
+        const val DEFAULT_EXPIRY_JOB_INTERVAL_MILLIS: Long = 5_000L
 
         private const val MILLIS_PER_SECOND: Long = 1_000L
         private const val MILLIS_PER_MINUTE: Long = 60_000L
@@ -70,6 +72,8 @@ data class ServerConfig(
                 env["LIMEN_APPROVAL_WINDOW_SECONDS"]?.toLongOrNull() ?: DEFAULT_APPROVAL_WINDOW_SECONDS
             val paymentSeconds =
                 env["LIMEN_PAYMENT_WINDOW_SECONDS"]?.toLongOrNull() ?: DEFAULT_PAYMENT_WINDOW_SECONDS
+            val expiryJobIntervalMillis =
+                env["LIMEN_EXPIRY_JOB_INTERVAL_MILLIS"]?.toLongOrNull() ?: DEFAULT_EXPIRY_JOB_INTERVAL_MILLIS
 
             return ServerConfig(
                 port = port,
@@ -82,6 +86,7 @@ data class ServerConfig(
                     approvalWindowMillis = approvalSeconds * MILLIS_PER_SECOND,
                     paymentWindowMillis = paymentSeconds * MILLIS_PER_SECOND,
                 ),
+                expiryJobIntervalMillis = expiryJobIntervalMillis,
             )
         }
     }

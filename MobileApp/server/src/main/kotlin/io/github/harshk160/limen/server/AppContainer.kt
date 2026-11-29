@@ -9,6 +9,7 @@ import io.github.harshk160.limen.server.users.createUserService
 /** Manual composition root for the Limen server (no DI library, per ADR-0004). */
 class AppContainer(
     val config: ServerConfig,
+    val clock: ServerClock = SystemServerClock,
 ) {
     val userService: UserService =
         createUserService(

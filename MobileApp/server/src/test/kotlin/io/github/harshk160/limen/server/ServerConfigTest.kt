@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ServerConfigTest {
@@ -24,6 +25,7 @@ class ServerConfigTest {
         assertEquals(600_000, configA.passwordIterations)
         assertEquals("limen-demo-1234", configA.demoPassword)
         assertEquals(TimeoutPolicy(180_000L, 300_000L), configA.timeoutPolicy)
+        assertEquals(5_000L, configA.expiryJobIntervalMillis)
         assertTrue(configA.jwtSecret.length >= ServerConfig.MIN_JWT_SECRET_LENGTH)
         assertNotEquals(configA.jwtSecret, configB.jwtSecret)
     }
@@ -41,6 +43,7 @@ class ServerConfigTest {
                     "LIMEN_DEMO_PASSWORD" to "custom-demo-pass",
                     "LIMEN_APPROVAL_WINDOW_SECONDS" to "45",
                     "LIMEN_PAYMENT_WINDOW_SECONDS" to "90",
+                    "LIMEN_EXPIRY_JOB_INTERVAL_MILLIS" to "250",
                 ),
             )
 
@@ -50,6 +53,16 @@ class ServerConfigTest {
         assertEquals(10_000, config.passwordIterations)
         assertEquals("custom-demo-pass", config.demoPassword)
         assertEquals(TimeoutPolicy(45_000L, 90_000L), config.timeoutPolicy)
+        assertEquals(250L, config.expiryJobIntervalMillis)
+    }
+
+    @Test
+    fun expiryJobIntervalAllowsZeroOrNegativeToDisableJob() {
+        val disabledZero = ServerConfig.fromEnv(mapOf("LIMEN_EXPIRY_JOB_INTERVAL_MILLIS" to "0"))
+        val disabledNeg = ServerConfig.fromEnv(mapOf("LIMEN_EXPIRY_JOB_INTERVAL_MILLIS" to "-1"))
+
+        assertEquals(0L, disabledZero.expiryJobIntervalMillis)
+        assertEquals(-1L, disabledNeg.expiryJobIntervalMillis)
     }
 
     @Test
@@ -86,18 +99,29 @@ class ServerConfigTest {
     }
 
     @Test
-    fun limenModuleAcceptsCustomConfigWithLowIterations() = testApplication {
+    fun limenModuleAcceptsCustomConfigAndFakeClock() = testApplication {
         val testConfig =
             ServerConfig(
                 jwtSecret = "test-signing-key-for-unit-tests-32-chars",
                 passwordIterations = 1_000,
+                expiryJobIntervalMillis = 0L,
             )
+        val fakeClock = FakeClock(initialMillis = 10_000L)
+        lateinit var container: AppContainer
 
         application {
-            limenModule(testConfig)
+            container = limenModule(testConfig, fakeClock)
         }
 
         val response = client.get("/health")
         assertEquals(HttpStatusCode.OK, response.status)
+        assertSame(fakeClock, container.clock)
+        assertEquals(10_000L, container.clock.nowMillis())
+
+        fakeClock.advanceBy(2_500L)
+        assertEquals(12_500L, container.clock.nowMillis())
+
+        fakeClock.set(99_000L)
+        assertEquals(99_000L, container.clock.nowMillis())
     }
 }
