@@ -11,15 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSerializable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
@@ -64,8 +59,8 @@ import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.remotepaywall.RemotePaywallScreen
 import io.github.harshk160.limen.presentation.screens.profile.ProfileScreen
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
-import io.github.harshk160.limen.generated.resources.shop_dashboard_logout
-import io.github.harshk160.limen.generated.resources.shop_login_title
+import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardScreen
+import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginScreen
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
 import io.github.harshk160.limen.presentation.screens.signin.SignInScreen
@@ -75,7 +70,6 @@ import io.github.harshk160.limen.root.AppConfiguration
 import io.github.harshk160.limen.util.Constants
 import io.github.harshk160.limen.util.Platform
 import io.github.harshk160.limen.util.getPlatform
-import org.jetbrains.compose.resources.stringResource
 import io.github.harshk160.limen.util.extensions.isKeyboardOpen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -347,11 +341,10 @@ private fun ShopNavigation() {
                 }
 
                 entry<ShopDashboardScreenRoute> {
-                    ShopDashboardPlaceholder(
-                        onLogout = {
-                            authRepository.logout()
-                            replaceRoot(ShopLoginScreenRoute())
-                        },
+                    val viewModel = koinViewModel<ShopDashboardViewModel>()
+                    ShopDashboardScreen(
+                        viewModel = viewModel,
+                        onLoggedOut = { replaceRoot(ShopLoginScreenRoute()) },
                     )
                 }
             }
@@ -372,18 +365,4 @@ private fun ShopNavigation() {
             }
         },
     )
-}
-
-@Composable
-private fun ShopDashboardPlaceholder(onLogout: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = stringResource(Res.string.shop_login_title))
-        Button(onClick = onLogout) {
-            Text(text = stringResource(Res.string.shop_dashboard_logout))
-        }
-    }
 }

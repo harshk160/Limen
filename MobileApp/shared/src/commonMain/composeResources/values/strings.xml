@@ -217,4 +217,36 @@
     <string name="shop_login_footer_payments_android_only">Customer payments are supported on the Android app only.</string>
     <string name="shop_dashboard_logout">Logout</string>
 
+    <!-- Shop Dashboard screen (Desktop counter app) -->
+    <string name="shop_dashboard_loading">Loading orders…</string>
+    <string name="shop_dashboard_status_label">Status</string>
+    <string name="shop_status_accepting">Accepting</string>
+    <string name="shop_status_paused">Paused</string>
+    <string name="shop_status_rush">Rush</string>
+    <string name="shop_dashboard_connection_lost">Connection lost — retrying…</string>
+    <string name="shop_dashboard_dismiss">Dismiss</string>
+    <string name="shop_dashboard_col_new">New</string>
+    <string name="shop_dashboard_col_waiting_payment">Waiting for payment</string>
+    <string name="shop_dashboard_col_to_prepare">To prepare</string>
+    <string name="shop_dashboard_col_preparing">Preparing</string>
+    <string name="shop_dashboard_col_ready">Ready for pickup</string>
+    <string name="shop_dashboard_col_empty">No orders</string>
+    <string name="shop_dashboard_recent_title">Recent (%1$d)</string>
+    <string name="shop_dashboard_recent_empty">No recent closed orders yet.</string>
+    <string name="shop_dashboard_order_id">#%1$s</string>
+    <string name="shop_dashboard_order_line">%1$s x %2$d</string>
+    <string name="shop_dashboard_you_receive">You receive</string>
+    <string name="shop_dashboard_countdown_approval">Approve in %1$s</string>
+    <string name="shop_dashboard_countdown_payment">Pay in %1$s</string>
+    <string name="order_status_created">New</string>
+    <string name="order_status_approved">Waiting for payment</string>
+    <string name="order_status_payment_confirmed">Paid</string>
+    <string name="order_status_preparing">Preparing</string>
+    <string name="order_status_ready">Ready for pickup</string>
+    <string name="order_status_completed">Completed</string>
+    <string name="order_status_rejected">Rejected</string>
+    <string name="order_status_approval_timed_out">Approval timed out</string>
+    <string name="order_status_payment_timed_out">Payment timed out</string>
+    <string name="order_status_cancelled">Cancelled</string>
+
 </resources>
