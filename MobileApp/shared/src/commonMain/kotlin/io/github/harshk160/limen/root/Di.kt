@@ -35,6 +35,7 @@ import io.github.harshk160.limen.presentation.screens.home.HomeViewModel
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
+import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsViewModel
 import io.github.harshk160.limen.subscription.api.MockSubscriptionProvider
 import io.github.harshk160.limen.subscription.api.NoOpSubscriptionProviderUi
@@ -173,6 +174,14 @@ private val presentationModule = module {
     viewModelOf(::SubscriptionsViewModel)
     viewModelOf(::GenerationResultViewModel)
     viewModelOf(::CreditBalanceViewModel)
+
+    viewModel { (sessionExpired: Boolean) ->
+        ShopLoginViewModel(
+            authRepository = get(),
+            endpointStore = get(),
+            initialSessionExpired = sessionExpired,
+        )
+    }
 
     // Add new view models below — generate_screen.sh inserts here.
 }

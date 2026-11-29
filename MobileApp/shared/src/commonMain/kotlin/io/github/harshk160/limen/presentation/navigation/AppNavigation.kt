@@ -11,7 +11,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntryDecorator
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.savedstate.compose.serialization.serializers.SnapshotStateListSerializer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -20,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import io.github.harshk160.limen.data.repository.AuthRepository
 import io.github.harshk160.limen.data.source.featureflag.FeatureFlagManager
 import io.github.harshk160.limen.designsystem.components.bottomnav.BottomNavItem
 import io.github.harshk160.limen.designsystem.components.bottomnav.BottomNavigationBar
@@ -50,11 +64,18 @@ import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.remotepaywall.RemotePaywallScreen
 import io.github.harshk160.limen.presentation.screens.profile.ProfileScreen
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
+import io.github.harshk160.limen.generated.resources.shop_dashboard_logout
+import io.github.harshk160.limen.generated.resources.shop_login_title
+import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginScreen
+import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
 import io.github.harshk160.limen.presentation.screens.signin.SignInScreen
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsScreen
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsViewModel
 import io.github.harshk160.limen.root.AppConfiguration
 import io.github.harshk160.limen.util.Constants
+import io.github.harshk160.limen.util.Platform
+import io.github.harshk160.limen.util.getPlatform
+import org.jetbrains.compose.resources.stringResource
 import io.github.harshk160.limen.util.extensions.isKeyboardOpen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -93,6 +114,11 @@ private val TOP_LEVEL_ROUTES: Map<TopLevelScreenRoute, BottomNavItem> = linkedMa
  */
 @Composable
 fun AppNavigation() {
+    if (getPlatform() == Platform.Desktop) {
+        ShopNavigation()
+        return
+    }
+
     val navigationState = rememberNavigationState(
         startRoute = OnBoardingScreenRoute,
         topLevelRoutes = TOP_LEVEL_ROUTES.keys,
@@ -268,4 +294,96 @@ private fun EntryProviderScope<ScreenRoute>.screens(navigator: Navigator) {
     }
 
     // Add new screen entries below — generate_screen.sh inserts here.
+}
+
+/**
+ * Desktop-only shop counter navigation host. Registers only [ShopLoginScreenRoute] and
+ * [ShopDashboardScreenRoute] so Koko's starter tabs are never reachable on Desktop.
+ */
+@Composable
+private fun ShopNavigation() {
+    val authRepository = koinInject<AuthRepository>()
+    val backStack =
+        rememberSerializable(serializer = SnapshotStateListSerializer<ScreenRoute>()) {
+            mutableStateListOf<ScreenRoute>(ShopLoginScreenRoute())
+        }
+
+    fun replaceRoot(route: ScreenRoute) {
+        if (backStack.isEmpty()) {
+            backStack.add(route)
+        } else {
+            backStack[0] = route
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+        }
+    }
+
+    LaunchedEffect(authRepository) {
+        authRepository.sessionExpired.collect {
+            replaceRoot(ShopLoginScreenRoute(sessionExpired = true))
+        }
+    }
+
+    val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<ScreenRoute>()
+    val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<ScreenRoute>()
+    val decorators: List<NavEntryDecorator<ScreenRoute>> =
+        remember(saveableDecorator, viewModelDecorator) {
+            listOf(saveableDecorator, viewModelDecorator)
+        }
+
+    val entryProvider =
+        remember(authRepository) {
+            entryProvider<ScreenRoute> {
+                entry<ShopLoginScreenRoute> { key ->
+                    val viewModel =
+                        koinViewModel<ShopLoginViewModel>(
+                            parameters = { parametersOf(key.sessionExpired) },
+                        )
+                    ShopLoginScreen(
+                        viewModel = viewModel,
+                        onLoginSuccess = { replaceRoot(ShopDashboardScreenRoute) },
+                    )
+                }
+
+                entry<ShopDashboardScreenRoute> {
+                    ShopDashboardPlaceholder(
+                        onLogout = {
+                            authRepository.logout()
+                            replaceRoot(ShopLoginScreenRoute())
+                        },
+                    )
+                }
+            }
+        }
+
+    val entries =
+        rememberDecoratedNavEntries(
+            backStack = backStack,
+            entryDecorators = decorators,
+            entryProvider = entryProvider,
+        )
+
+    NavDisplay(
+        entries = entries,
+        onBack = {
+            if (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+        },
+    )
+}
+
+@Composable
+private fun ShopDashboardPlaceholder(onLogout: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = stringResource(Res.string.shop_login_title))
+        Button(onClick = onLogout) {
+            Text(text = stringResource(Res.string.shop_dashboard_logout))
+        }
+    }
 }

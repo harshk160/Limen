@@ -200,4 +200,21 @@
     <string name="credit_motivational_low">Running low on credits. Top up to keep the ideas flowing.</string>
     <string name="credit_motivational_plenty">You’ve got plenty of credits. Let’s make something amazing!</string>
 
+    <!-- Shop Login screen (Desktop counter app) -->
+    <string name="shop_login_title">Limen Shop</string>
+    <string name="shop_login_subtitle">Sign in with your shop account to manage live orders.</string>
+    <string name="shop_login_email_label">Email</string>
+    <string name="shop_login_password_label">Password</string>
+    <string name="shop_login_server_section">Server</string>
+    <string name="shop_login_server_url_label">Server URL</string>
+    <string name="shop_login_server_apply">Save URL</string>
+    <string name="shop_login_server_saved">Server URL updated.</string>
+    <string name="shop_login_sign_in">Sign in</string>
+    <string name="shop_login_signing_in">Signing in…</string>
+    <string name="shop_login_error_blank_credentials">Please enter both email and password.</string>
+    <string name="shop_login_error_not_seller">This is the shop app. Please sign in with a shop account.</string>
+    <string name="shop_login_error_session_expired">Your session expired. Please sign in again.</string>
+    <string name="shop_login_footer_payments_android_only">Customer payments are supported on the Android app only.</string>
+    <string name="shop_dashboard_logout">Logout</string>
+
 </resources>
