@@ -1,0 +1,85 @@
+package io.github.harshk160.limen.presentation.screens.shopdashboard
+
+import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.ShopStatus
+import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.ShopDto
+
+const val RECENT_ORDERS_LIMIT: Int = 10
+
+data class GroupedShopOrders(
+    val newOrders: List<OrderDto> = emptyList(),
+    val waitingForPaymentOrders: List<OrderDto> = emptyList(),
+    val toPrepareOrders: List<OrderDto> = emptyList(),
+    val preparingOrders: List<OrderDto> = emptyList(),
+    val readyOrders: List<OrderDto> = emptyList(),
+    val recentOrders: List<OrderDto> = emptyList(),
+) {
+    val activeCount: Int
+        get() =
+            newOrders.size +
+                waitingForPaymentOrders.size +
+                toPrepareOrders.size +
+                preparingOrders.size +
+                readyOrders.size
+}
+
+fun groupShopOrders(orders: List<OrderDto>): GroupedShopOrders {
+    val newOrders = mutableListOf<OrderDto>()
+    val waitingForPaymentOrders = mutableListOf<OrderDto>()
+    val toPrepareOrders = mutableListOf<OrderDto>()
+    val preparingOrders = mutableListOf<OrderDto>()
+    val readyOrders = mutableListOf<OrderDto>()
+    val terminalOrders = mutableListOf<OrderDto>()
+
+    for (order in orders) {
+        when (order.status) {
+            OrderStatus.CREATED -> newOrders += order
+            OrderStatus.APPROVED -> waitingForPaymentOrders += order
+            OrderStatus.PAYMENT_CONFIRMED -> toPrepareOrders += order
+            OrderStatus.PREPARING -> preparingOrders += order
+            OrderStatus.READY -> readyOrders += order
+            OrderStatus.COMPLETED,
+            OrderStatus.REJECTED,
+            OrderStatus.APPROVAL_TIMED_OUT,
+            OrderStatus.PAYMENT_TIMED_OUT,
+            OrderStatus.CANCELLED,
+            -> terminalOrders += order
+        }
+    }
+
+    val recent =
+        terminalOrders
+            .sortedByDescending { maxOf(it.statusSinceMillis, it.createdAtMillis) }
+            .take(RECENT_ORDERS_LIMIT)
+
+    return GroupedShopOrders(
+        newOrders = newOrders,
+        waitingForPaymentOrders = waitingForPaymentOrders,
+        toPrepareOrders = toPrepareOrders,
+        preparingOrders = preparingOrders,
+        readyOrders = readyOrders,
+        recentOrders = recent,
+    )
+}
+
+data class ShopDashboardUiState(
+    val isLoading: Boolean = true,
+    val shop: ShopDto? = null,
+    val signedInDisplayName: String = "",
+    val selectedStatus: ShopStatus? = null,
+    val isStatusUpdating: Boolean = false,
+    val groupedOrders: GroupedShopOrders = GroupedShopOrders(),
+    val pollRevision: Long = 0L,
+    val isConnectionLost: Boolean = false,
+    val statusErrorMessage: String? = null,
+    val isRecentExpanded: Boolean = false,
+    val isLoggedOut: Boolean = false,
+)
+
+sealed interface ShopDashboardUiEvent {
+    data class SelectShopStatus(val status: ShopStatus) : ShopDashboardUiEvent
+    data object ToggleRecentSection : ShopDashboardUiEvent
+    data object DismissStatusError : ShopDashboardUiEvent
+    data object Logout : ShopDashboardUiEvent
+}
