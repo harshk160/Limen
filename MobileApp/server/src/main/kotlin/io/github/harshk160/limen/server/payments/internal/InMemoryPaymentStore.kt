@@ -28,7 +28,8 @@ internal class InMemoryPaymentStore(
     private val orderService: OrderService,
     private val config: ServerConfig,
     private val clock: ServerClock,
-) : PaymentService, OrderEventListener {
+) : PaymentService,
+    OrderEventListener {
     private class PaymentRecord(
         val id: String,
         val orderId: String,
@@ -280,12 +281,13 @@ internal class InMemoryPaymentStore(
         }
     }
 
-    private fun latestRecordLocked(orderId: String): PaymentRecord? =
-        attemptIdsByOrderId[orderId]?.lastOrNull()?.let { attemptsById[it] }
+    private fun latestRecordLocked(orderId: String): PaymentRecord? = attemptIdsByOrderId[orderId]?.lastOrNull()?.let { attemptsById[it] }
 
     private fun mapReportedStatus(result: ReportedUpiResult): PaymentStatus = when (result) {
         ReportedUpiResult.SUCCESS -> PaymentStatus.PAYMENT_REPORTED
+
         ReportedUpiResult.FAILURE -> PaymentStatus.PAYMENT_FAILED
+
         ReportedUpiResult.SUBMITTED,
         ReportedUpiResult.NO_RESPONSE,
         -> PaymentStatus.UNKNOWN

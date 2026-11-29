@@ -66,18 +66,16 @@ class InMemoryPaymentStoreTest {
         return Harness(clock, orderService, paymentService, config)
     }
 
-    private fun Harness.placeTwoMasalaDosas(buyerId: String = "u-buyer-1"): OrderDto =
-        assertIs<PlaceOrderResult.Placed>(
-            orderService.placeOrder(
-                buyerId = buyerId,
-                request = PlaceOrderRequest("shop-1", listOf(OrderItemRequest("shop-1-item-2", 2))),
-            ),
-        ).order
+    private fun Harness.placeTwoMasalaDosas(buyerId: String = "u-buyer-1"): OrderDto = assertIs<PlaceOrderResult.Placed>(
+        orderService.placeOrder(
+            buyerId = buyerId,
+            request = PlaceOrderRequest("shop-1", listOf(OrderItemRequest("shop-1-item-2", 2))),
+        ),
+    ).order
 
-    private fun Harness.approve(orderId: String): OrderDto =
-        assertIs<TransitionResult.Ok>(
-            orderService.applyTransition(orderId, TransitionActor.SELLER, OrderStatus.APPROVED, actorShopId = "shop-1"),
-        ).order
+    private fun Harness.approve(orderId: String): OrderDto = assertIs<TransitionResult.Ok>(
+        orderService.applyTransition(orderId, TransitionActor.SELLER, OrderStatus.APPROVED, actorShopId = "shop-1"),
+    ).order
 
     @Test
     fun createAttemptEnforcesOrderGateIdempotentPendingInProgressAndRetryAfterFailure() {
