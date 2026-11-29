@@ -11,6 +11,7 @@ const val DEFAULT_DESKTOP_SERVER_URL: String = "http://localhost:8080"
 
 fun defaultServerBaseUrl(platform: Platform = getPlatform()): String = when (platform) {
     Platform.Android -> DEFAULT_ANDROID_SERVER_URL
+
     Platform.Desktop,
     Platform.Ios,
     Platform.Web,

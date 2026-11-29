@@ -116,6 +116,7 @@ class LimenApiClientTest {
                         )
 
                     "/orders" -> throw IllegalStateException("Connection refused to internal host")
+
                     else -> error("Unexpected path: ${request.url.encodedPath}")
                 }
             }

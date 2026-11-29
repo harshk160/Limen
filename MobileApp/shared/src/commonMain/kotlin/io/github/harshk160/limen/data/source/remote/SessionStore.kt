@@ -15,8 +15,7 @@ data class Session(
     val displayName: String,
     val roles: Set<UserRole>,
 ) {
-    override fun toString(): String =
-        "Session(token=<redacted>, userId=$userId, displayName=$displayName, roles=$roles)"
+    override fun toString(): String = "Session(token=<redacted>, userId=$userId, displayName=$displayName, roles=$roles)"
 }
 
 /** In-memory store for the active JWT session. Never logs or persists the token. */
