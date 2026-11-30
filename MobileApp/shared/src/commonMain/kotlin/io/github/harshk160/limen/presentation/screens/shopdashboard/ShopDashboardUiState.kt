@@ -1,12 +1,35 @@
 package io.github.harshk160.limen.presentation.screens.shopdashboard
 
 import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.SettlementStatus
 import io.github.harshk160.limen.core.domain.ShopStatus
 import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.SettlementDto
 import io.github.harshk160.limen.core.dto.ShopDto
+import io.github.harshk160.limen.core.money.Money
 
 const val RECENT_ORDERS_LIMIT: Int = 10
 const val PICKUP_OTP_LENGTH: Int = 4
+
+data class PendingSettlementSummary(
+    val totalAmount: Money = Money.ZERO,
+    val orderCount: Int = 0,
+)
+
+fun summarizePendingSettlements(settlements: List<SettlementDto>): PendingSettlementSummary {
+    var total = Money.ZERO
+    var count = 0
+    for (settlement in settlements) {
+        if (settlement.status == SettlementStatus.SETTLEMENT_PENDING) {
+            total += settlement.amount
+            count += 1
+        }
+    }
+    return PendingSettlementSummary(
+        totalAmount = total,
+        orderCount = count,
+    )
+}
 
 data class GroupedShopOrders(
     val newOrders: List<OrderDto> = emptyList(),
@@ -108,6 +131,7 @@ data class ShopDashboardUiState(
     val signedInDisplayName: String = "",
     val selectedStatus: ShopStatus? = null,
     val isStatusUpdating: Boolean = false,
+    val pendingSettlement: PendingSettlementSummary = PendingSettlementSummary(),
     val groupedOrders: GroupedShopOrders = GroupedShopOrders(),
     val pollRevision: Long = 0L,
     val isConnectionLost: Boolean = false,
