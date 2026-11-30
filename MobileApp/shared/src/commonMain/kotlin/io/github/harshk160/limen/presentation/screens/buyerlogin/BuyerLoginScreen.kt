@@ -37,6 +37,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,6 +96,7 @@ fun BuyerLoginScreen(
     onUiEvent: (BuyerLoginUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
     val submitOnEnterModifier =
         Modifier.onPreviewKeyEvent { keyEvent ->
             if (
@@ -183,6 +185,7 @@ fun BuyerLoginScreen(
                         KeyboardActions(
                             onDone = {
                                 if (!uiState.isLoading) {
+                                    focusManager.clearFocus()
                                     onUiEvent(BuyerLoginUiEvent.Submit)
                                 }
                             },
@@ -191,7 +194,7 @@ fun BuyerLoginScreen(
                     )
 
                     Button(
-                        onClick = { onUiEvent(BuyerLoginUiEvent.Submit) },
+                        onClick = { focusManager.clearFocus(); onUiEvent(BuyerLoginUiEvent.Submit) },
                         enabled = !uiState.isLoading,
                         shape = RoundedCornerShape(10.dp),
                         colors =
