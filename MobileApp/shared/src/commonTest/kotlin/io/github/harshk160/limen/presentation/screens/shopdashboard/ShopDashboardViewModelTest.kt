@@ -6,9 +6,11 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import io.github.harshk160.limen.core.ErrorResponse
 import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.SettlementStatus
 import io.github.harshk160.limen.core.domain.ShopStatus
 import io.github.harshk160.limen.core.domain.UserRole
 import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.SettlementDto
 import io.github.harshk160.limen.core.dto.ShopDto
 import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderLine
@@ -119,6 +121,7 @@ class ShopDashboardViewModelTest {
 
     private fun TestScope.createManagedViewModel(
         newOrderAlert: NewOrderAlert = NoOpNewOrderAlert,
+        defaultEmptySettlements: Boolean = true,
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ): Pair<ShopDashboardViewModel, ViewModelStore> {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -130,7 +133,17 @@ class ShopDashboardViewModelTest {
         val engine =
             MockEngine.create {
                 this.dispatcher = dispatcher
-                addHandler(handler)
+                addHandler { request ->
+                    if (
+                        defaultEmptySettlements &&
+                        request.method == HttpMethod.Get &&
+                        request.url.encodedPath == "/shop/settlements"
+                    ) {
+                        respond("[]", HttpStatusCode.OK, jsonHeaders)
+                    } else {
+                        handler(request)
+                    }
+                }
             }
         val apiClient = LimenApiClient(LimenHttpClientFactory.create(engine), endpointStore, sessionStore)
         val executor = BackgroundExecutor(dispatcher)
@@ -1061,5 +1074,192 @@ class ShopDashboardViewModelTest {
         assertTrue(vm.uiState.value.newOrderBanners.isEmpty())
 
         store.clear()
+    }
+
+    @Test
+    fun settlementSummarySumsOnlyPendingSettlementsAndFormatsTotal() = runTest {
+        val settlements =
+            listOf(
+                SettlementDto("set-1", "ord-1", "shop-1", Money(16_000L), SettlementStatus.SETTLEMENT_PENDING, 100L),
+                SettlementDto("set-2", "ord-2", "shop-1", Money(8_000L), SettlementStatus.SETTLEMENT_PENDING, 200L),
+                SettlementDto("set-3", "ord-3", "shop-1", Money(5_000L), SettlementStatus.SETTLED, 300L),
+                SettlementDto("set-4", "ord-4", "shop-1", Money(3_000L), SettlementStatus.NOT_DUE, 400L),
+            )
+
+        val (vm, store) =
+            createManagedViewModel(defaultEmptySettlements = false) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond("[]", HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/settlements" ->
+                        respond(Json.encodeToString(settlements), HttpStatusCode.OK, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        val summary = vm.uiState.value.pendingSettlement
+        assertEquals(Money(24_000L), summary.totalAmount)
+        assertEquals("₹240.00", summary.totalAmount.format())
+        assertEquals(2, summary.orderCount)
+
+        store.clear()
+    }
+
+    @Test
+    fun settlementSummaryRefreshesImmediatelyAfterOrderComplete() = runTest {
+        val readyOrder = sampleOrder("ord-1", OrderStatus.READY, 100L)
+        val completedOrder = sampleOrder("ord-1", OrderStatus.COMPLETED, 500L)
+        var currentOrder = readyOrder
+        var currentSettlements: List<SettlementDto> = emptyList()
+        var settlementFetchCount = 0
+
+        val (vm, store) =
+            createManagedViewModel(defaultEmptySettlements = false) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(currentOrder)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/settlements" -> {
+                        settlementFetchCount += 1
+                        respond(Json.encodeToString(currentSettlements), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    HttpMethod.Post to "/shop/orders/ord-1/complete" -> {
+                        currentOrder = completedOrder
+                        currentSettlements =
+                            listOf(
+                                SettlementDto(
+                                    id = "set-1",
+                                    orderId = "ord-1",
+                                    shopId = "shop-1",
+                                    amount = Money(16_000L),
+                                    status = SettlementStatus.SETTLEMENT_PENDING,
+                                    createdAtMillis = 500L,
+                                ),
+                            )
+                        respond(Json.encodeToString(completedOrder), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(1, settlementFetchCount)
+        assertEquals(PendingSettlementSummary(Money.ZERO, 0), vm.uiState.value.pendingSettlement)
+
+        vm.onUiEvent(ShopDashboardUiEvent.OpenOtpDialog("ord-1"))
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged("4829"))
+        vm.onUiEvent(ShopDashboardUiEvent.SubmitOtp)
+        runCurrent()
+
+        assertEquals(2, settlementFetchCount)
+        assertEquals(Money(16_000L), vm.uiState.value.pendingSettlement.totalAmount)
+        assertEquals(1, vm.uiState.value.pendingSettlement.orderCount)
+
+        store.clear()
+    }
+
+    @Test
+    fun settlementSummaryFailureKeepsLastValueSilently() = runTest {
+        val initialSettlements =
+            listOf(
+                SettlementDto("set-1", "ord-1", "shop-1", Money(16_000L), SettlementStatus.SETTLEMENT_PENDING, 100L),
+            )
+        var settlementFetchCount = 0
+
+        val (vm, store) =
+            createManagedViewModel(defaultEmptySettlements = false) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond("[]", HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/settlements" -> {
+                        settlementFetchCount += 1
+                        if (settlementFetchCount == 1) {
+                            respond(Json.encodeToString(initialSettlements), HttpStatusCode.OK, jsonHeaders)
+                        } else {
+                            respond(
+                                Json.encodeToString(ErrorResponse("INTERNAL_ERROR", "Temporary error")),
+                                HttpStatusCode.InternalServerError,
+                                jsonHeaders,
+                            )
+                        }
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(1, settlementFetchCount)
+        assertEquals(Money(16_000L), vm.uiState.value.pendingSettlement.totalAmount)
+        assertEquals(1, vm.uiState.value.pendingSettlement.orderCount)
+
+        // 15s later: settlement poll fails -> keeps previous summary with no error banner
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_SETTLEMENT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        assertEquals(2, settlementFetchCount)
+        assertEquals(Money(16_000L), vm.uiState.value.pendingSettlement.totalAmount)
+        assertEquals(1, vm.uiState.value.pendingSettlement.orderCount)
+        assertNull(vm.uiState.value.statusErrorMessage)
+        assertNull(vm.uiState.value.actionMessage)
+        assertFalse(vm.uiState.value.isConnectionLost)
+
+        store.clear()
+    }
+
+    @Test
+    fun settlementSummaryPollsEveryFifteenSecondsAndStopsOnClear() = runTest {
+        var settlementFetchCount = 0
+
+        val (vm, store) =
+            createManagedViewModel(defaultEmptySettlements = false) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond("[]", HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/settlements" -> {
+                        settlementFetchCount += 1
+                        respond("[]", HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(1, settlementFetchCount)
+        assertFalse(vm.uiState.value.isLoading)
+
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_SETTLEMENT_POLL_INTERVAL_MILLIS - 1L)
+        runCurrent()
+        assertEquals(1, settlementFetchCount)
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(2, settlementFetchCount)
+
+        store.clear()
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_SETTLEMENT_POLL_INTERVAL_MILLIS * 3)
+        runCurrent()
+        assertEquals(2, settlementFetchCount)
     }
 }

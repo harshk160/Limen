@@ -277,4 +277,8 @@
     <string name="shop_dashboard_sound_on">Sound: On</string>
     <string name="shop_dashboard_sound_off">Sound: Off</string>
 
+    <!-- Shop Dashboard settlement summary -->
+    <string name="shop_dashboard_pending_settlement_one">Pending settlement: %1$s (1 order)</string>
+    <string name="shop_dashboard_pending_settlement_many">Pending settlement: %1$s (%2$d orders)</string>
+
 </resources>

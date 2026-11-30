@@ -107,6 +107,8 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_new_order_ba
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_id
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_just_changed
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_line
+import io.github.harshk160.limen.generated.resources.shop_dashboard_pending_settlement_many
+import io.github.harshk160.limen.generated.resources.shop_dashboard_pending_settlement_one
 import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_empty
 import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_title
 import io.github.harshk160.limen.generated.resources.shop_dashboard_sound_off
@@ -190,6 +192,7 @@ fun ShopDashboardScreen(
             selectedStatus = uiState.selectedStatus,
             isStatusUpdating = uiState.isStatusUpdating,
             canChangeStatus = uiState.shop != null && !uiState.isStatusUpdating,
+            pendingSettlement = uiState.pendingSettlement,
             isSoundEnabled = uiState.isSoundEnabled,
             onSelectStatus = { onUiEvent(ShopDashboardUiEvent.SelectShopStatus(it)) },
             onToggleSound = { onUiEvent(ShopDashboardUiEvent.ToggleSound) },
@@ -479,6 +482,7 @@ private fun ShopDashboardTopBar(
     selectedStatus: ShopStatus?,
     isStatusUpdating: Boolean,
     canChangeStatus: Boolean,
+    pendingSettlement: PendingSettlementSummary,
     isSoundEnabled: Boolean,
     onSelectStatus: (ShopStatus) -> Unit,
     onToggleSound: () -> Unit,
@@ -547,6 +551,8 @@ private fun ShopDashboardTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                PendingSettlementPill(summary = pendingSettlement)
+
                 FilterChip(
                     selected = isSoundEnabled,
                     onClick = onToggleSound,
@@ -575,6 +581,36 @@ private fun ShopDashboardTopBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PendingSettlementPill(summary: PendingSettlementSummary) {
+    val formattedAmount = summary.totalAmount.format()
+    val label =
+        if (summary.orderCount == 1) {
+            stringResource(Res.string.shop_dashboard_pending_settlement_one, formattedAmount)
+        } else {
+            stringResource(
+                Res.string.shop_dashboard_pending_settlement_many,
+                formattedAmount,
+                summary.orderCount,
+            )
+        }
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = AppTheme.colors.background,
+        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+    ) {
+        Text(
+            text = label,
+            style = AppTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = AppTheme.colors.text.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 
@@ -1223,6 +1259,7 @@ private fun ShopDashboardScreenPreview() {
                 ),
                 signedInDisplayName = "Campus Canteen Owner",
                 selectedStatus = ShopStatus.ACCEPTING,
+                pendingSettlement = PendingSettlementSummary(totalAmount = Money(16_000L), orderCount = 1),
                 newOrderBanners = listOf(NewOrderBanner("ord-demo-ab1234", "ab1234", "Buyer One")),
                 newOrderChipIds = setOf("ord-demo-ab1234"),
                 groupedOrders = groupShopOrders(listOf(previewOrder)),

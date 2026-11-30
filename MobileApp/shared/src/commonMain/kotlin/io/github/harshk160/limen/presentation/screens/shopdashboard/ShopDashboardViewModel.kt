@@ -30,10 +30,12 @@ class ShopDashboardViewModel(
     private val newOrderAlert: NewOrderAlert = NoOpNewOrderAlert,
     private val pollIntervalMillis: Long = DEFAULT_POLL_INTERVAL_MILLIS,
     private val newChipDurationMillis: Long = DEFAULT_NEW_CHIP_DURATION_MILLIS,
+    private val settlementPollIntervalMillis: Long = DEFAULT_SETTLEMENT_POLL_INTERVAL_MILLIS,
 ) : ViewModel() {
     companion object {
         const val DEFAULT_POLL_INTERVAL_MILLIS: Long = 3_000L
         const val DEFAULT_NEW_CHIP_DURATION_MILLIS: Long = 10_000L
+        const val DEFAULT_SETTLEMENT_POLL_INTERVAL_MILLIS: Long = 15_000L
         private const val CODE_INVALID_TRANSITION = "INVALID_TRANSITION"
         private const val CODE_NOT_FOUND = "NOT_FOUND"
         private const val CODE_INVALID_OTP = "INVALID_OTP"
@@ -49,6 +51,7 @@ class ShopDashboardViewModel(
     val uiState: StateFlow<ShopDashboardUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var settlementPollingJob: Job? = null
     private var latestOrders: List<OrderDto> = emptyList()
     private var hasEstablishedBaseline: Boolean = false
     private val seenOrderIds: MutableSet<String> = mutableSetOf()
@@ -67,23 +70,36 @@ class ShopDashboardViewModel(
     }
 
     /**
-     * Starts polling [OrderRepository.listShopOrders] every [pollIntervalMillis] ms.
+     * Starts polling [OrderRepository.listShopOrders] every [pollIntervalMillis] ms and
+     * [OrderRepository.listShopSettlements] every [settlementPollIntervalMillis] ms.
      * Intentional MVP shortcut (T7.1 / tech-stack.md §6); replaced by queue-based push notifications in T15.5.
      */
     fun startPolling() {
-        if (pollingJob?.isActive == true) return
-        pollingJob =
-            viewModelScope.launch {
-                while (isActive) {
-                    pollOnce()
-                    delay(pollIntervalMillis)
+        if (pollingJob?.isActive != true) {
+            pollingJob =
+                viewModelScope.launch {
+                    while (isActive) {
+                        pollOnce()
+                        delay(pollIntervalMillis)
+                    }
                 }
-            }
+        }
+        if (settlementPollingJob?.isActive != true) {
+            settlementPollingJob =
+                viewModelScope.launch {
+                    while (isActive) {
+                        refreshSettlements()
+                        delay(settlementPollIntervalMillis)
+                    }
+                }
+        }
     }
 
     fun stopPolling() {
         pollingJob?.cancel()
         pollingJob = null
+        settlementPollingJob?.cancel()
+        settlementPollingJob = null
     }
 
     fun onUiEvent(event: ShopDashboardUiEvent) {
@@ -226,6 +242,7 @@ class ShopDashboardViewModel(
         viewModelScope.launch {
             val result = orderRepository.completeOrder(dialog.orderId, otpToSubmit)
             var shouldRepoll = false
+            var shouldRefreshSettlements = false
 
             result.fold(
                 onSuccess = { updatedOrder ->
@@ -238,6 +255,7 @@ class ShopDashboardViewModel(
                         )
                     }
                     shouldRepoll = true
+                    shouldRefreshSettlements = true
                 },
                 onFailure = { throwable ->
                     val apiError = throwable as? ApiException
@@ -280,6 +298,9 @@ class ShopDashboardViewModel(
 
             if (shouldRepoll) {
                 pollOnce()
+            }
+            if (shouldRefreshSettlements) {
+                refreshSettlements()
             }
         }
     }
@@ -444,6 +465,14 @@ class ShopDashboardViewModel(
     private fun clearAllChipTimers() {
         chipExpiryJobs.values.forEach { it.cancel() }
         chipExpiryJobs.clear()
+    }
+
+    private suspend fun refreshSettlements() {
+        orderRepository.listShopSettlements().onSuccess { settlements ->
+            _uiState.update { state ->
+                state.copy(pendingSettlement = summarizePendingSettlements(settlements))
+            }
+        }
     }
 
     private suspend fun pollOnce() {
