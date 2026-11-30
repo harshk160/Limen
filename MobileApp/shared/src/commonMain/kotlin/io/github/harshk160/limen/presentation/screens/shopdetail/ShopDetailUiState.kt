@@ -26,12 +26,11 @@ data class ShopDetailUiState(
     val isShopAcceptingOrders: Boolean
         get() = shop != null && shop.status != ShopStatus.PAUSED
 
-    fun quantityInCartForShop(menuItemId: String): Int =
-        if (cart.shopId == shop?.id) {
-            cart.quantityOf(menuItemId)
-        } else {
-            0
-        }
+    fun quantityInCartForShop(menuItemId: String): Int = if (cart.shopId == shop?.id) {
+        cart.quantityOf(menuItemId)
+    } else {
+        0
+    }
 }
 
 sealed interface ShopDetailUiEvent {

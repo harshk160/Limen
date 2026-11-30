@@ -56,8 +56,7 @@ data class Cart(
                 calculateOrderAmounts(lines.map { it.toOrderLine() })
             }
 
-    fun quantityOf(menuItemId: String): Int =
-        lines.firstOrNull { it.menuItemId == menuItemId }?.quantity ?: 0
+    fun quantityOf(menuItemId: String): Int = lines.firstOrNull { it.menuItemId == menuItemId }?.quantity ?: 0
 }
 
 sealed interface CartAddResult {

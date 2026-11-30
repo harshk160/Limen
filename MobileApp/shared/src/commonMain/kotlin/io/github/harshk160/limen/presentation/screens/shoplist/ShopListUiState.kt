@@ -17,19 +17,18 @@ fun buildShopListItems(
     showNotAccepting: Boolean,
     originLat: Double = CampusLocation.CAMPUS_CENTER_LATITUDE,
     originLon: Double = CampusLocation.CAMPUS_CENTER_LONGITUDE,
-): List<ShopListItem> =
-    shops.asSequence()
-        .filter { shop -> showNotAccepting || shop.status != ShopStatus.PAUSED }
-        .map { shop ->
-            val meters = distanceMeters(originLat, originLon, shop.latitude, shop.longitude)
-            ShopListItem(
-                shop = shop,
-                distanceMeters = meters,
-                formattedDistance = formatDistance(meters),
-            )
-        }
-        .sortedWith(compareBy<ShopListItem> { it.distanceMeters }.thenBy { it.shop.name })
-        .toList()
+): List<ShopListItem> = shops.asSequence()
+    .filter { shop -> showNotAccepting || shop.status != ShopStatus.PAUSED }
+    .map { shop ->
+        val meters = distanceMeters(originLat, originLon, shop.latitude, shop.longitude)
+        ShopListItem(
+            shop = shop,
+            distanceMeters = meters,
+            formattedDistance = formatDistance(meters),
+        )
+    }
+    .sortedWith(compareBy<ShopListItem> { it.distanceMeters }.thenBy { it.shop.name })
+    .toList()
 
 data class ShopListUiState(
     val isLoading: Boolean = true,

@@ -194,7 +194,10 @@ fun BuyerLoginScreen(
                     )
 
                     Button(
-                        onClick = { focusManager.clearFocus(); onUiEvent(BuyerLoginUiEvent.Submit) },
+                        onClick = {
+                            focusManager.clearFocus()
+                            onUiEvent(BuyerLoginUiEvent.Submit)
+                        },
                         enabled = !uiState.isLoading,
                         shape = RoundedCornerShape(10.dp),
                         colors =
