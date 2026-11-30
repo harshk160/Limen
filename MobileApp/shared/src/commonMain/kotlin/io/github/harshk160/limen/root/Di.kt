@@ -3,6 +3,7 @@ package io.github.harshk160.limen.root
 import io.github.harshk160.limen.common.BuildConfig
 import io.github.harshk160.limen.core.payment.PaymentRepository
 import io.github.harshk160.limen.data.BackgroundExecutor
+import io.github.harshk160.limen.data.cart.CartStore
 import io.github.harshk160.limen.data.repository.AuthRepository
 import io.github.harshk160.limen.data.repository.CreditRepository
 import io.github.harshk160.limen.data.repository.GenerationRepository
@@ -144,6 +145,7 @@ private val dataModule = module {
     singleOf(::AuthRepository)
     singleOf(::ShopRepository)
     singleOf(::OrderRepository)
+    single { CartStore(sessionFlow = get<AuthRepository>().currentSession, scope = get<ApplicationScope>()) }
     singleOf(::RemotePaymentRepository) bind PaymentRepository::class
     single { SubscriptionRepository(get(), get(), get(), get()) }
     single { GenerationRepository(get(), get(), get(), get(), get(), get(), get()) }
