@@ -6,6 +6,7 @@ import io.github.harshk160.limen.core.dto.OrderDto
 import io.github.harshk160.limen.core.dto.ShopDto
 
 const val RECENT_ORDERS_LIMIT: Int = 10
+const val PICKUP_OTP_LENGTH: Int = 4
 
 data class GroupedShopOrders(
     val newOrders: List<OrderDto> = emptyList(),
@@ -73,6 +74,28 @@ sealed interface DashboardMessage {
     data object OrderJustChanged : DashboardMessage
 }
 
+sealed interface OtpDialogError {
+    data object Locked : OtpDialogError
+    data class ServerMessage(val message: String) : OtpDialogError
+}
+
+data class OtpDialogUiState(
+    val orderId: String,
+    val shortOrderId: String,
+    val buyerName: String,
+    val otpInput: String = "",
+    val isSubmitting: Boolean = false,
+    val isLocked: Boolean = false,
+    val error: OtpDialogError? = null,
+) {
+    val isSubmitEnabled: Boolean
+        get() = !isSubmitting && !isLocked && otpInput.length == PICKUP_OTP_LENGTH
+
+    override fun toString(): String =
+        "OtpDialogUiState(orderId=$orderId, shortOrderId=$shortOrderId, buyerName=$buyerName, " +
+            "otpInput=<redacted>, isSubmitting=$isSubmitting, isLocked=$isLocked, error=$error)"
+}
+
 data class ShopDashboardUiState(
     val isLoading: Boolean = true,
     val shop: ShopDto? = null,
@@ -86,6 +109,7 @@ data class ShopDashboardUiState(
     val actionMessage: DashboardMessage? = null,
     val busyOrderIds: Set<String> = emptySet(),
     val pendingCancelOrderId: String? = null,
+    val otpDialog: OtpDialogUiState? = null,
     val isRecentExpanded: Boolean = false,
     val isLoggedOut: Boolean = false,
 )
@@ -99,6 +123,10 @@ sealed interface ShopDashboardUiEvent {
     data class RequestCancelOrder(val orderId: String) : ShopDashboardUiEvent
     data object ConfirmCancelOrder : ShopDashboardUiEvent
     data object DismissCancelOrder : ShopDashboardUiEvent
+    data class OpenOtpDialog(val orderId: String) : ShopDashboardUiEvent
+    data class OtpInputChanged(val rawInput: String) : ShopDashboardUiEvent
+    data object SubmitOtp : ShopDashboardUiEvent
+    data object DismissOtpDialog : ShopDashboardUiEvent
     data object ToggleRecentSection : ShopDashboardUiEvent
     data object DismissStatusError : ShopDashboardUiEvent
     data object DismissActionMessage : ShopDashboardUiEvent

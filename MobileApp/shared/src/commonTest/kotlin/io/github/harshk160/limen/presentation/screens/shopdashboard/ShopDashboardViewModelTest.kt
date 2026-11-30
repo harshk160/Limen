@@ -51,6 +51,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -614,6 +615,222 @@ class ShopDashboardViewModelTest {
         assertNull(vm.uiState.value.pendingCancelOrderId)
         assertEquals(1, cancelCalls)
         assertEquals(listOf("ord-1"), vm.uiState.value.groupedOrders.recentOrders.map { it.id })
+
+        store.clear()
+    }
+
+    @Test
+    fun otpDialogFiltersNonDigitsCapsAtFourAndEnablesSubmitOnlyAtFour() = runTest {
+        val readyOrder = sampleOrder("ord-ready-123456", OrderStatus.READY, 100L)
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(readyOrder)), HttpStatusCode.OK, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.OpenOtpDialog(readyOrder.id))
+        var dialog = assertNotNull(vm.uiState.value.otpDialog)
+        assertEquals("123456", dialog.shortOrderId)
+        assertFalse(dialog.isSubmitEnabled)
+
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged("12a-3"))
+        dialog = assertNotNull(vm.uiState.value.otpDialog)
+        assertEquals("123", dialog.otpInput)
+        assertFalse(dialog.isSubmitEnabled)
+
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged("98x7654"))
+        dialog = assertNotNull(vm.uiState.value.otpDialog)
+        assertEquals("9876", dialog.otpInput)
+        assertTrue(dialog.isSubmitEnabled)
+        assertFalse(dialog.toString().contains("9876"))
+
+        vm.onUiEvent(ShopDashboardUiEvent.DismissOtpDialog)
+        assertNull(vm.uiState.value.otpDialog)
+
+        store.clear()
+    }
+
+    @Test
+    fun otpSubmitSuccessClosesDialogMovesOrderToRecentRefreshesAndNeverLogsOtp() = runTest {
+        val secretOtp = "4829"
+        val readyOrder = sampleOrder("ord-1", OrderStatus.READY, 100L)
+        val completedOrder = sampleOrder("ord-1", OrderStatus.COMPLETED, 500L)
+        var current = readyOrder
+        var ordersPollCount = 0
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" -> {
+                        ordersPollCount += 1
+                        respond(Json.encodeToString(listOf(current)), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    HttpMethod.Post to "/shop/orders/ord-1/complete" -> {
+                        current = completedOrder
+                        respond(Json.encodeToString(completedOrder), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(1, ordersPollCount)
+
+        vm.onUiEvent(ShopDashboardUiEvent.OpenOtpDialog("ord-1"))
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged(secretOtp))
+        vm.onUiEvent(ShopDashboardUiEvent.SubmitOtp)
+        runCurrent()
+
+        assertNull(vm.uiState.value.otpDialog)
+        assertTrue(vm.uiState.value.groupedOrders.readyOrders.isEmpty())
+        assertEquals(listOf("ord-1"), vm.uiState.value.groupedOrders.recentOrders.map { it.id })
+        assertEquals(2, ordersPollCount)
+        assertTrue(TestCapturingLogger.messages.none { it.contains(secretOtp) })
+
+        store.clear()
+    }
+
+    @Test
+    fun otpSubmitInvalidOtpKeepsDialogOpenClearsInputShowsMessageAndNeverLogsOtp() = runTest {
+        val wrongOtp = "9999"
+        val readyOrder = sampleOrder("ord-1", OrderStatus.READY, 100L)
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(readyOrder)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/ord-1/complete" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("INVALID_OTP", "Incorrect OTP. 4 attempts left.")),
+                            HttpStatusCode.BadRequest,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.OpenOtpDialog("ord-1"))
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged(wrongOtp))
+        vm.onUiEvent(ShopDashboardUiEvent.SubmitOtp)
+        runCurrent()
+
+        val dialog = assertNotNull(vm.uiState.value.otpDialog)
+        assertEquals("", dialog.otpInput)
+        assertFalse(dialog.isSubmitting)
+        assertFalse(dialog.isLocked)
+        assertFalse(dialog.isSubmitEnabled)
+        assertEquals(OtpDialogError.ServerMessage("Incorrect OTP. 4 attempts left."), dialog.error)
+        assertTrue(TestCapturingLogger.messages.none { it.contains(wrongOtp) })
+
+        store.clear()
+    }
+
+    @Test
+    fun otpSubmitOtpLockedKeepsDialogOpenDisablesInputClearsOtpAndNeverLogsOtp() = runTest {
+        val wrongOtp = "0000"
+        val readyOrder = sampleOrder("ord-1", OrderStatus.READY, 100L)
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(readyOrder)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/ord-1/complete" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("OTP_LOCKED", "Order locked")),
+                            HttpStatusCode.TooManyRequests,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.OpenOtpDialog("ord-1"))
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged(wrongOtp))
+        vm.onUiEvent(ShopDashboardUiEvent.SubmitOtp)
+        runCurrent()
+
+        val dialog = assertNotNull(vm.uiState.value.otpDialog)
+        assertEquals("", dialog.otpInput)
+        assertTrue(dialog.isLocked)
+        assertFalse(dialog.isSubmitEnabled)
+        assertEquals(OtpDialogError.Locked, dialog.error)
+
+        // Further input is ignored while locked
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged("1234"))
+        assertEquals("", vm.uiState.value.otpDialog?.otpInput)
+        assertTrue(TestCapturingLogger.messages.none { it.contains(wrongOtp) })
+
+        store.clear()
+    }
+
+    @Test
+    fun otpSubmitGenericErrorKeepsDialogOpenClearsOtpAndNeverLogsOtp() = runTest {
+        val attemptOtp = "7315"
+        val readyOrder = sampleOrder("ord-1", OrderStatus.READY, 100L)
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(readyOrder)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/ord-1/complete" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("SERVER_ERROR", "Temporary server error")),
+                            HttpStatusCode.InternalServerError,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.OpenOtpDialog("ord-1"))
+        vm.onUiEvent(ShopDashboardUiEvent.OtpInputChanged(attemptOtp))
+        vm.onUiEvent(ShopDashboardUiEvent.SubmitOtp)
+        runCurrent()
+
+        val dialog = assertNotNull(vm.uiState.value.otpDialog)
+        assertEquals("", dialog.otpInput)
+        assertFalse(dialog.isLocked)
+        assertEquals(OtpDialogError.ServerMessage("Temporary server error"), dialog.error)
+        assertTrue(TestCapturingLogger.messages.none { it.contains(attemptOtp) })
 
         store.clear()
     }
