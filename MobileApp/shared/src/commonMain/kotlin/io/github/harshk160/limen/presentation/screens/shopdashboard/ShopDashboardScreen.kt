@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -65,6 +69,16 @@ import io.github.harshk160.limen.generated.resources.order_status_payment_timed_
 import io.github.harshk160.limen.generated.resources.order_status_preparing
 import io.github.harshk160.limen.generated.resources.order_status_ready
 import io.github.harshk160.limen.generated.resources.order_status_rejected
+import io.github.harshk160.limen.generated.resources.shop_action_approve
+import io.github.harshk160.limen.generated.resources.shop_action_cancel_order
+import io.github.harshk160.limen.generated.resources.shop_action_mark_ready
+import io.github.harshk160.limen.generated.resources.shop_action_reject
+import io.github.harshk160.limen.generated.resources.shop_action_start_preparing
+import io.github.harshk160.limen.generated.resources.shop_action_waiting_customer_payment
+import io.github.harshk160.limen.generated.resources.shop_cancel_dialog_back
+import io.github.harshk160.limen.generated.resources.shop_cancel_dialog_confirm
+import io.github.harshk160.limen.generated.resources.shop_cancel_dialog_message
+import io.github.harshk160.limen.generated.resources.shop_cancel_dialog_title
 import io.github.harshk160.limen.generated.resources.shop_dashboard_col_empty
 import io.github.harshk160.limen.generated.resources.shop_dashboard_col_new
 import io.github.harshk160.limen.generated.resources.shop_dashboard_col_preparing
@@ -78,6 +92,7 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
 import io.github.harshk160.limen.generated.resources.shop_dashboard_loading
 import io.github.harshk160.limen.generated.resources.shop_dashboard_logout
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_id
+import io.github.harshk160.limen.generated.resources.shop_dashboard_order_just_changed
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_line
 import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_empty
 import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_title
@@ -174,6 +189,13 @@ fun ShopDashboardScreen(
             )
         }
 
+        uiState.actionMessage?.let { message ->
+            DashboardBanner(
+                text = resolveDashboardMessage(message),
+                onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissActionMessage) },
+            )
+        }
+
         if (uiState.isLoading) {
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -194,7 +216,9 @@ fun ShopDashboardScreen(
         } else {
             OrderBoardColumns(
                 groupedOrders = uiState.groupedOrders,
+                busyOrderIds = uiState.busyOrderIds,
                 elapsedSincePollMillis = elapsedSincePollMillis,
+                onUiEvent = onUiEvent,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
 
@@ -208,6 +232,59 @@ fun ShopDashboardScreen(
             )
         }
     }
+
+    if (uiState.pendingCancelOrderId != null) {
+        CancelOrderConfirmationDialog(
+            onConfirm = { onUiEvent(ShopDashboardUiEvent.ConfirmCancelOrder) },
+            onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissCancelOrder) },
+        )
+    }
+}
+
+@Composable
+private fun resolveDashboardMessage(message: DashboardMessage): String = when (message) {
+    DashboardMessage.OrderJustChanged -> stringResource(Res.string.shop_dashboard_order_just_changed)
+    is DashboardMessage.Text -> message.message
+}
+
+@Composable
+private fun CancelOrderConfirmationDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.shop_cancel_dialog_title),
+                style = AppTheme.typography.h6,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(Res.string.shop_cancel_dialog_message),
+                style = AppTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colors.status.error,
+                    contentColor = AppTheme.colors.onPrimary,
+                ),
+            ) {
+                Text(text = stringResource(Res.string.shop_cancel_dialog_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.shop_cancel_dialog_back))
+            }
+        },
+    )
 }
 
 @Composable
@@ -364,7 +441,9 @@ private fun DashboardBanner(
 @Composable
 private fun OrderBoardColumns(
     groupedOrders: GroupedShopOrders,
+    busyOrderIds: Set<String>,
     elapsedSincePollMillis: Long,
+    onUiEvent: (ShopDashboardUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val columns =
@@ -404,7 +483,9 @@ private fun OrderBoardColumns(
                 OrderBoardColumn(
                     title = column.title,
                     orders = column.orders,
+                    busyOrderIds = busyOrderIds,
                     elapsedSincePollMillis = elapsedSincePollMillis,
+                    onUiEvent = onUiEvent,
                     modifier = Modifier.width(columnWidth).fillMaxHeight(),
                 )
             }
@@ -421,7 +502,9 @@ private data class OrderBoardColumnData(
 private fun OrderBoardColumn(
     title: String,
     orders: List<OrderDto>,
+    busyOrderIds: Set<String>,
     elapsedSincePollMillis: Long,
+    onUiEvent: (ShopDashboardUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -483,6 +566,8 @@ private fun OrderBoardColumn(
                         OrderCard(
                             order = order,
                             elapsedSincePollMillis = elapsedSincePollMillis,
+                            isBusy = order.id in busyOrderIds,
+                            onUiEvent = onUiEvent,
                         )
                     }
                 }
@@ -495,6 +580,8 @@ private fun OrderBoardColumn(
 private fun OrderCard(
     order: OrderDto,
     elapsedSincePollMillis: Long,
+    isBusy: Boolean = false,
+    onUiEvent: ((ShopDashboardUiEvent) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val countdownText = OrderCountdown.formatForOrder(order, elapsedSincePollMillis)
@@ -603,7 +690,163 @@ private fun OrderCard(
                     )
                 }
             }
+
+            if (onUiEvent != null) {
+                OrderCardActions(
+                    order = order,
+                    isBusy = isBusy,
+                    onUiEvent = onUiEvent,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun OrderCardActions(
+    order: OrderDto,
+    isBusy: Boolean,
+    onUiEvent: (ShopDashboardUiEvent) -> Unit,
+) {
+    val compactPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+    val buttonShape = RoundedCornerShape(6.dp)
+
+    when (order.status) {
+        OrderStatus.CREATED -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Button(
+                    onClick = { onUiEvent(ShopDashboardUiEvent.ApproveOrder(order.id)) },
+                    enabled = !isBusy,
+                    shape = buttonShape,
+                    contentPadding = compactPadding,
+                    colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = AppTheme.colors.primary,
+                        contentColor = AppTheme.colors.onPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_action_approve),
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onUiEvent(ShopDashboardUiEvent.RejectOrder(order.id)) },
+                    enabled = !isBusy,
+                    shape = buttonShape,
+                    contentPadding = compactPadding,
+                    border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_action_reject),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.status.error,
+                    )
+                }
+            }
+        }
+
+        OrderStatus.APPROVED -> {
+            Text(
+                text = stringResource(Res.string.shop_action_waiting_customer_payment),
+                style = AppTheme.typography.bodySmall,
+                color = AppTheme.colors.text.secondary,
+            )
+        }
+
+        OrderStatus.PAYMENT_CONFIRMED -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Button(
+                    onClick = { onUiEvent(ShopDashboardUiEvent.PrepareOrder(order.id)) },
+                    enabled = !isBusy,
+                    shape = buttonShape,
+                    contentPadding = compactPadding,
+                    colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = AppTheme.colors.primary,
+                        contentColor = AppTheme.colors.onPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_action_start_preparing),
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onUiEvent(ShopDashboardUiEvent.RequestCancelOrder(order.id)) },
+                    enabled = !isBusy,
+                    shape = buttonShape,
+                    contentPadding = compactPadding,
+                    border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_action_cancel_order),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.status.error,
+                    )
+                }
+            }
+        }
+
+        OrderStatus.PREPARING -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Button(
+                    onClick = { onUiEvent(ShopDashboardUiEvent.MarkOrderReady(order.id)) },
+                    enabled = !isBusy,
+                    shape = buttonShape,
+                    contentPadding = compactPadding,
+                    colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = AppTheme.colors.primary,
+                        contentColor = AppTheme.colors.onPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_action_mark_ready),
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onUiEvent(ShopDashboardUiEvent.RequestCancelOrder(order.id)) },
+                    enabled = !isBusy,
+                    shape = buttonShape,
+                    contentPadding = compactPadding,
+                    border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shop_action_cancel_order),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.status.error,
+                    )
+                }
+            }
+        }
+
+        OrderStatus.READY,
+        OrderStatus.COMPLETED,
+        OrderStatus.REJECTED,
+        OrderStatus.APPROVAL_TIMED_OUT,
+        OrderStatus.PAYMENT_TIMED_OUT,
+        OrderStatus.CANCELLED,
+        -> Unit
     }
 }
 

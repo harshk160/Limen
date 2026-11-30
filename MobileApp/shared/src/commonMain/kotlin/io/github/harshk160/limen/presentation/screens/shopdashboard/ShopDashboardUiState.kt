@@ -68,6 +68,11 @@ fun groupShopOrders(orders: List<OrderDto>): GroupedShopOrders {
     )
 }
 
+sealed interface DashboardMessage {
+    data class Text(val message: String) : DashboardMessage
+    data object OrderJustChanged : DashboardMessage
+}
+
 data class ShopDashboardUiState(
     val isLoading: Boolean = true,
     val shop: ShopDto? = null,
@@ -78,13 +83,24 @@ data class ShopDashboardUiState(
     val pollRevision: Long = 0L,
     val isConnectionLost: Boolean = false,
     val statusErrorMessage: String? = null,
+    val actionMessage: DashboardMessage? = null,
+    val busyOrderIds: Set<String> = emptySet(),
+    val pendingCancelOrderId: String? = null,
     val isRecentExpanded: Boolean = false,
     val isLoggedOut: Boolean = false,
 )
 
 sealed interface ShopDashboardUiEvent {
     data class SelectShopStatus(val status: ShopStatus) : ShopDashboardUiEvent
+    data class ApproveOrder(val orderId: String) : ShopDashboardUiEvent
+    data class RejectOrder(val orderId: String) : ShopDashboardUiEvent
+    data class PrepareOrder(val orderId: String) : ShopDashboardUiEvent
+    data class MarkOrderReady(val orderId: String) : ShopDashboardUiEvent
+    data class RequestCancelOrder(val orderId: String) : ShopDashboardUiEvent
+    data object ConfirmCancelOrder : ShopDashboardUiEvent
+    data object DismissCancelOrder : ShopDashboardUiEvent
     data object ToggleRecentSection : ShopDashboardUiEvent
     data object DismissStatusError : ShopDashboardUiEvent
+    data object DismissActionMessage : ShopDashboardUiEvent
     data object Logout : ShopDashboardUiEvent
 }

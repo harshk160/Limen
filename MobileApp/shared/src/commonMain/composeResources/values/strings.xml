@@ -249,4 +249,17 @@
     <string name="order_status_payment_timed_out">Payment timed out</string>
     <string name="order_status_cancelled">Cancelled</string>
 
+    <!-- Shop Dashboard actions (Session E2) -->
+    <string name="shop_action_approve">Approve</string>
+    <string name="shop_action_reject">Reject</string>
+    <string name="shop_action_waiting_customer_payment">Waiting for customer payment</string>
+    <string name="shop_action_start_preparing">Start preparing</string>
+    <string name="shop_action_mark_ready">Mark ready</string>
+    <string name="shop_action_cancel_order">Cancel order</string>
+    <string name="shop_cancel_dialog_title">Cancel order</string>
+    <string name="shop_cancel_dialog_message">Cancel this paid order? The customer will be refunded.</string>
+    <string name="shop_cancel_dialog_confirm">Confirm</string>
+    <string name="shop_cancel_dialog_back">Back</string>
+    <string name="shop_dashboard_order_just_changed">This order just changed. Refreshing…</string>
+
 </resources>
