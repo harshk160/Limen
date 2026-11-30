@@ -291,10 +291,10 @@
     <string name="buyer_shop_list_title">Campus shops</string>
     <string name="buyer_shop_list_refresh">Refresh</string>
     <string name="buyer_shop_list_logout">Logout</string>
-    <string name="buyer_shop_list_show_paused">Show shops that aren\'t accepting orders</string>
+    <string name="buyer_shop_list_show_paused">Show shops that aren't accepting orders</string>
     <string name="buyer_shop_list_loading">Loading shops…</string>
     <string name="buyer_shop_list_empty">No shops are available right now.</string>
-    <string name="buyer_shop_list_unreachable">Can\'t reach the server — retrying…</string>
+    <string name="buyer_shop_list_unreachable">Can't reach the server — retrying…</string>
     <string name="buyer_shop_list_prep_time">~%1$d min</string>
     <string name="buyer_shop_status_accepting">Accepting</string>
     <string name="buyer_shop_status_rush">Busy — slower</string>
@@ -304,7 +304,7 @@
     <string name="buyer_back">Back</string>
     <string name="buyer_retry">Retry</string>
     <string name="buyer_shop_detail_loading">Loading menu…</string>
-    <string name="buyer_shop_detail_paused_banner">This shop isn\'t accepting orders right now</string>
+    <string name="buyer_shop_detail_paused_banner">This shop isn't accepting orders right now</string>
     <string name="buyer_shop_detail_menu_empty">No menu items available.</string>
     <string name="buyer_menu_add">Add</string>
     <string name="buyer_menu_unavailable">Unavailable</string>
