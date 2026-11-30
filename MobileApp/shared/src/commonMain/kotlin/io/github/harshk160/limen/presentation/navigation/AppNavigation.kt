@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +44,8 @@ import io.github.harshk160.limen.generated.resources.bottom_nav_label_gallery
 import io.github.harshk160.limen.generated.resources.bottom_nav_label_home
 import io.github.harshk160.limen.generated.resources.bottom_nav_label_profile
 import io.github.harshk160.limen.presentation.screens.account.AccountScreen
+import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginScreen
+import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginViewModel
 import io.github.harshk160.limen.presentation.screens.account.AccountViewModel
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceScreen
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceViewModel
@@ -108,9 +113,20 @@ private val TOP_LEVEL_ROUTES: Map<TopLevelScreenRoute, BottomNavItem> = linkedMa
  */
 @Composable
 fun AppNavigation() {
-    if (getPlatform() == Platform.Desktop) {
-        ShopNavigation()
-        return
+    when (getPlatform()) {
+        Platform.Desktop -> {
+            ShopNavigation()
+            return
+        }
+
+        Platform.Android -> {
+            BuyerNavigation()
+            return
+        }
+
+        Platform.Ios,
+        Platform.Web,
+        -> Unit
     }
 
     val navigationState = rememberNavigationState(
@@ -346,6 +362,113 @@ private fun ShopNavigation() {
                         viewModel = viewModel,
                         onLoggedOut = { replaceRoot(ShopLoginScreenRoute()) },
                     )
+                }
+            }
+        }
+
+    val entries =
+        rememberDecoratedNavEntries(
+            backStack = backStack,
+            entryDecorators = decorators,
+            entryProvider = entryProvider,
+        )
+
+    NavDisplay(
+        entries = entries,
+        onBack = {
+            if (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+        },
+    )
+}
+
+/**
+ * Android-only buyer navigation host. Registers only buyer routes so Koko's starter tabs
+ * are never reachable on Android.
+ */
+@Composable
+private fun BuyerNavigation() {
+    val authRepository = koinInject<AuthRepository>()
+    val backStack =
+        rememberSerializable(serializer = SnapshotStateListSerializer<ScreenRoute>()) {
+            mutableStateListOf<ScreenRoute>(BuyerLoginScreenRoute())
+        }
+
+    fun replaceRoot(route: ScreenRoute) {
+        if (backStack.isEmpty()) {
+            backStack.add(route)
+        } else {
+            backStack[0] = route
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+        }
+    }
+
+    LaunchedEffect(authRepository) {
+        authRepository.sessionExpired.collect {
+            replaceRoot(BuyerLoginScreenRoute(sessionExpired = true))
+        }
+    }
+
+    val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<ScreenRoute>()
+    val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<ScreenRoute>()
+    val decorators: List<NavEntryDecorator<ScreenRoute>> =
+        remember(saveableDecorator, viewModelDecorator) {
+            listOf(saveableDecorator, viewModelDecorator)
+        }
+
+    val entryProvider =
+        remember(authRepository) {
+            entryProvider<ScreenRoute> {
+                entry<BuyerLoginScreenRoute> { key ->
+                    val viewModel =
+                        koinViewModel<BuyerLoginViewModel>(
+                            parameters = { parametersOf(key.sessionExpired) },
+                        )
+                    BuyerLoginScreen(
+                        viewModel = viewModel,
+                        onLoginSuccess = { replaceRoot(ShopListScreenRoute) },
+                    )
+                }
+
+                entry<ShopListScreenRoute> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                authRepository.logout()
+                                replaceRoot(BuyerLoginScreenRoute())
+                            },
+                        ) {
+                            Text("Logout")
+                        }
+                    }
+                }
+
+                entry<ShopDetailScreenRoute> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OutlinedButton(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
+                            Text("Back")
+                        }
+                    }
+                }
+
+                entry<CartScreenRoute> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OutlinedButton(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
+                            Text("Back")
+                        }
+                    }
                 }
             }
         }

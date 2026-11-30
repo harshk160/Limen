@@ -29,6 +29,7 @@ import io.github.harshk160.limen.data.source.remote.apiservices.ai.ReplicateApiS
 import io.github.harshk160.limen.domain.model.credit.creditSystemConfig
 import io.github.harshk160.limen.domain.usecase.AiGenerationProvider
 import io.github.harshk160.limen.presentation.screens.account.AccountViewModel
+import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginViewModel
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceViewModel
 import io.github.harshk160.limen.presentation.screens.gallery.GalleryViewModel
 import io.github.harshk160.limen.presentation.screens.generationresult.GenerationResultViewModel
@@ -194,6 +195,14 @@ private val presentationModule = module {
             shopRepository = get(),
             orderRepository = get(),
             newOrderAlert = get(),
+        )
+    }
+
+    viewModel { (sessionExpired: Boolean) ->
+        BuyerLoginViewModel(
+            authRepository = get(),
+            endpointStore = get(),
+            initialSessionExpired = sessionExpired,
         )
     }
 
