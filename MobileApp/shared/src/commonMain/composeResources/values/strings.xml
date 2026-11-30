@@ -291,13 +291,42 @@
     <string name="buyer_shop_list_title">Campus shops</string>
     <string name="buyer_shop_list_refresh">Refresh</string>
     <string name="buyer_shop_list_logout">Logout</string>
-    <string name="buyer_shop_list_show_paused">Show shops that aren\&#39;t accepting orders</string>
+    <string name="buyer_shop_list_show_paused">Show shops that aren\'t accepting orders</string>
     <string name="buyer_shop_list_loading">Loading shops…</string>
     <string name="buyer_shop_list_empty">No shops are available right now.</string>
-    <string name="buyer_shop_list_unreachable">Can\&#39;t reach the server — retrying…</string>
+    <string name="buyer_shop_list_unreachable">Can\'t reach the server — retrying…</string>
     <string name="buyer_shop_list_prep_time">~%1$d min</string>
     <string name="buyer_shop_status_accepting">Accepting</string>
     <string name="buyer_shop_status_rush">Busy — slower</string>
     <string name="buyer_shop_status_paused">Not accepting</string>
+
+    <!-- Buyer Shop Detail & Menu screen (Android buyer app) -->
+    <string name="buyer_back">Back</string>
+    <string name="buyer_retry">Retry</string>
+    <string name="buyer_shop_detail_loading">Loading menu…</string>
+    <string name="buyer_shop_detail_paused_banner">This shop isn\'t accepting orders right now</string>
+    <string name="buyer_shop_detail_menu_empty">No menu items available.</string>
+    <string name="buyer_menu_add">Add</string>
+    <string name="buyer_menu_unavailable">Unavailable</string>
+    <string name="buyer_cart_bar_one">1 item · %1$s</string>
+    <string name="buyer_cart_bar_many">%1$d items · %2$s</string>
+    <string name="buyer_cart_bar_view">View cart</string>
+    <string name="buyer_cross_shop_title">Start a new cart?</string>
+    <string name="buyer_cross_shop_message">Your cart has items from %1$s.</string>
+    <string name="buyer_cross_shop_confirm">Start new cart</string>
+    <string name="buyer_cross_shop_keep">Keep current cart</string>
+    <string name="buyer_cart_max_lines">You can add up to 20 different items in one cart.</string>
+
+    <!-- Buyer Cart screen (Android buyer app) -->
+    <string name="buyer_cart_title">Cart</string>
+    <string name="buyer_cart_empty">Your cart is empty.</string>
+    <string name="buyer_cart_back_to_shops">Browse shops</string>
+    <string name="buyer_cart_remove">Remove</string>
+    <string name="buyer_cart_subtotal">Subtotal</string>
+    <string name="buyer_cart_platform_fee">Platform fee (5%)</string>
+    <string name="buyer_cart_total">Total</string>
+    <string name="buyer_cart_final_amount_note">Final amount is confirmed when you place the order.</string>
+    <string name="buyer_cart_place_order">Place order</string>
+    <string name="buyer_cart_ordering_next_step">Ordering opens in the next step.</string>
 
 </resources>

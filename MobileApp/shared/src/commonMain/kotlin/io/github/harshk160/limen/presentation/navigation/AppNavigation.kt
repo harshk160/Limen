@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +43,8 @@ import io.github.harshk160.limen.generated.resources.bottom_nav_label_profile
 import io.github.harshk160.limen.presentation.screens.account.AccountScreen
 import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginScreen
 import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginViewModel
+import io.github.harshk160.limen.presentation.screens.cart.CartScreen
+import io.github.harshk160.limen.presentation.screens.cart.CartViewModel
 import io.github.harshk160.limen.presentation.screens.account.AccountViewModel
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceScreen
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceViewModel
@@ -66,6 +65,8 @@ import io.github.harshk160.limen.presentation.screens.profile.ProfileScreen
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardScreen
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardViewModel
+import io.github.harshk160.limen.presentation.screens.shopdetail.ShopDetailScreen
+import io.github.harshk160.limen.presentation.screens.shopdetail.ShopDetailViewModel
 import io.github.harshk160.limen.presentation.screens.shoplist.ShopListScreen
 import io.github.harshk160.limen.presentation.screens.shoplist.ShopListViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginScreen
@@ -444,26 +445,45 @@ private fun BuyerNavigation() {
                     )
                 }
 
-                entry<ShopDetailScreenRoute> {
-                    Box(
-                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OutlinedButton(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
-                            Text("Back")
-                        }
-                    }
+                entry<ShopDetailScreenRoute> { key ->
+                    val viewModel =
+                        koinViewModel<ShopDetailViewModel>(
+                            parameters = { parametersOf(key.shopId) },
+                        )
+                    ShopDetailScreen(
+                        viewModel = viewModel,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onViewCart = {
+                            if (backStack.lastOrNull() != CartScreenRoute) {
+                                backStack.add(CartScreenRoute)
+                            }
+                        },
+                    )
                 }
 
                 entry<CartScreenRoute> {
-                    Box(
-                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OutlinedButton(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
-                            Text("Back")
-                        }
-                    }
+                    val viewModel = koinViewModel<CartViewModel>()
+                    CartScreen(
+                        viewModel = viewModel,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onBrowseShops = {
+                            if (backStack.firstOrNull() == ShopListScreenRoute) {
+                                while (backStack.size > 1) {
+                                    backStack.removeLastOrNull()
+                                }
+                            } else {
+                                replaceRoot(ShopListScreenRoute)
+                            }
+                        },
+                    )
                 }
             }
         }

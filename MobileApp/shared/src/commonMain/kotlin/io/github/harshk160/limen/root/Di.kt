@@ -30,6 +30,7 @@ import io.github.harshk160.limen.domain.model.credit.creditSystemConfig
 import io.github.harshk160.limen.domain.usecase.AiGenerationProvider
 import io.github.harshk160.limen.presentation.screens.account.AccountViewModel
 import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginViewModel
+import io.github.harshk160.limen.presentation.screens.cart.CartViewModel
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceViewModel
 import io.github.harshk160.limen.presentation.screens.gallery.GalleryViewModel
 import io.github.harshk160.limen.presentation.screens.generationresult.GenerationResultViewModel
@@ -38,6 +39,7 @@ import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewM
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardViewModel
+import io.github.harshk160.limen.presentation.screens.shopdetail.ShopDetailViewModel
 import io.github.harshk160.limen.presentation.screens.shoplist.ShopListViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsViewModel
@@ -211,6 +213,20 @@ private val presentationModule = module {
         ShopListViewModel(
             authRepository = get(),
             shopRepository = get(),
+        )
+    }
+
+    viewModel { (shopId: String) ->
+        ShopDetailViewModel(
+            shopId = shopId,
+            shopRepository = get(),
+            cartStore = get(),
+        )
+    }
+
+    viewModel {
+        CartViewModel(
+            cartStore = get(),
         )
     }
 
