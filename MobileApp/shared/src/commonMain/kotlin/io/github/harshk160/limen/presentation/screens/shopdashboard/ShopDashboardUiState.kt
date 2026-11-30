@@ -120,9 +120,8 @@ data class OtpDialogUiState(
     val isSubmitEnabled: Boolean
         get() = !isSubmitting && !isLocked && otpInput.length == PICKUP_OTP_LENGTH
 
-    override fun toString(): String =
-        "OtpDialogUiState(orderId=$orderId, shortOrderId=$shortOrderId, buyerName=$buyerName, " +
-            "otpInput=<redacted>, isSubmitting=$isSubmitting, isLocked=$isLocked, error=$error)"
+    override fun toString(): String = "OtpDialogUiState(orderId=$orderId, shortOrderId=$shortOrderId, buyerName=$buyerName, " +
+        "otpInput=<redacted>, isSubmitting=$isSubmitting, isLocked=$isLocked, error=$error)"
 }
 
 data class ShopDashboardUiState(
