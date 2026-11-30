@@ -74,6 +74,12 @@ sealed interface DashboardMessage {
     data object OrderJustChanged : DashboardMessage
 }
 
+data class NewOrderBanner(
+    val orderId: String,
+    val shortOrderId: String,
+    val buyerName: String,
+)
+
 sealed interface OtpDialogError {
     data object Locked : OtpDialogError
     data class ServerMessage(val message: String) : OtpDialogError
@@ -107,6 +113,9 @@ data class ShopDashboardUiState(
     val isConnectionLost: Boolean = false,
     val statusErrorMessage: String? = null,
     val actionMessage: DashboardMessage? = null,
+    val newOrderBanners: List<NewOrderBanner> = emptyList(),
+    val newOrderChipIds: Set<String> = emptySet(),
+    val isSoundEnabled: Boolean = true,
     val busyOrderIds: Set<String> = emptySet(),
     val pendingCancelOrderId: String? = null,
     val otpDialog: OtpDialogUiState? = null,
@@ -127,6 +136,8 @@ sealed interface ShopDashboardUiEvent {
     data class OtpInputChanged(val rawInput: String) : ShopDashboardUiEvent
     data object SubmitOtp : ShopDashboardUiEvent
     data object DismissOtpDialog : ShopDashboardUiEvent
+    data object ToggleSound : ShopDashboardUiEvent
+    data class DismissNewOrderBanner(val orderId: String) : ShopDashboardUiEvent
     data object ToggleRecentSection : ShopDashboardUiEvent
     data object DismissStatusError : ShopDashboardUiEvent
     data object DismissActionMessage : ShopDashboardUiEvent

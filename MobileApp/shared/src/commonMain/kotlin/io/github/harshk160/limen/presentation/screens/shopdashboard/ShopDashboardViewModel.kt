@@ -2,6 +2,7 @@ package io.github.harshk160.limen.presentation.screens.shopdashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.harshk160.limen.core.domain.OrderStatus
 import io.github.harshk160.limen.core.domain.ShopStatus
 import io.github.harshk160.limen.core.dto.OrderDto
 import io.github.harshk160.limen.data.repository.AuthRepository
@@ -9,6 +10,8 @@ import io.github.harshk160.limen.data.repository.OrderRepository
 import io.github.harshk160.limen.data.repository.ShopRepository
 import io.github.harshk160.limen.data.source.remote.ApiException
 import io.github.harshk160.limen.presentation.util.OrderCountdown
+import io.github.harshk160.limen.util.alert.NewOrderAlert
+import io.github.harshk160.limen.util.alert.NoOpNewOrderAlert
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,10 +27,13 @@ class ShopDashboardViewModel(
     private val authRepository: AuthRepository,
     private val shopRepository: ShopRepository,
     private val orderRepository: OrderRepository,
+    private val newOrderAlert: NewOrderAlert = NoOpNewOrderAlert,
     private val pollIntervalMillis: Long = DEFAULT_POLL_INTERVAL_MILLIS,
+    private val newChipDurationMillis: Long = DEFAULT_NEW_CHIP_DURATION_MILLIS,
 ) : ViewModel() {
     companion object {
         const val DEFAULT_POLL_INTERVAL_MILLIS: Long = 3_000L
+        const val DEFAULT_NEW_CHIP_DURATION_MILLIS: Long = 10_000L
         private const val CODE_INVALID_TRANSITION = "INVALID_TRANSITION"
         private const val CODE_NOT_FOUND = "NOT_FOUND"
         private const val CODE_INVALID_OTP = "INVALID_OTP"
@@ -44,6 +50,9 @@ class ShopDashboardViewModel(
 
     private var pollingJob: Job? = null
     private var latestOrders: List<OrderDto> = emptyList()
+    private var hasEstablishedBaseline: Boolean = false
+    private val seenOrderIds: MutableSet<String> = mutableSetOf()
+    private val chipExpiryJobs: MutableMap<String, Job> = mutableMapOf()
 
     init {
         authRepository.currentSession
@@ -82,11 +91,15 @@ class ShopDashboardViewModel(
             is ShopDashboardUiEvent.SelectShopStatus -> updateShopStatus(event.status)
 
             is ShopDashboardUiEvent.ApproveOrder -> {
-                runOrderAction(event.orderId) { orderRepository.approveOrder(event.orderId) }
+                runOrderAction(event.orderId, clearNewAlertOnSuccess = true) {
+                    orderRepository.approveOrder(event.orderId)
+                }
             }
 
             is ShopDashboardUiEvent.RejectOrder -> {
-                runOrderAction(event.orderId) { orderRepository.rejectOrder(event.orderId) }
+                runOrderAction(event.orderId, clearNewAlertOnSuccess = true) {
+                    orderRepository.rejectOrder(event.orderId)
+                }
             }
 
             is ShopDashboardUiEvent.PrepareOrder -> {
@@ -121,6 +134,18 @@ class ShopDashboardViewModel(
 
             ShopDashboardUiEvent.DismissOtpDialog -> dismissOtpDialog()
 
+            ShopDashboardUiEvent.ToggleSound -> {
+                _uiState.update { it.copy(isSoundEnabled = !it.isSoundEnabled) }
+            }
+
+            is ShopDashboardUiEvent.DismissNewOrderBanner -> {
+                _uiState.update { state ->
+                    state.copy(
+                        newOrderBanners = state.newOrderBanners.filterNot { it.orderId == event.orderId },
+                    )
+                }
+            }
+
             ShopDashboardUiEvent.ToggleRecentSection -> {
                 _uiState.update { it.copy(isRecentExpanded = !it.isRecentExpanded) }
             }
@@ -135,6 +160,7 @@ class ShopDashboardViewModel(
 
             ShopDashboardUiEvent.Logout -> {
                 stopPolling()
+                clearAllChipTimers()
                 authRepository.logout()
                 _uiState.update { it.copy(otpDialog = null, isLoggedOut = true) }
             }
@@ -260,6 +286,7 @@ class ShopDashboardViewModel(
 
     private fun runOrderAction(
         orderId: String,
+        clearNewAlertOnSuccess: Boolean = false,
         action: suspend () -> Result<OrderDto>,
     ) {
         if (orderId in _uiState.value.busyOrderIds) return
@@ -278,10 +305,25 @@ class ShopDashboardViewModel(
             result.fold(
                 onSuccess = { updatedOrder ->
                     applyUpdatedOrderLocally(updatedOrder)
+                    if (clearNewAlertOnSuccess) {
+                        clearNewOrderChipTimer(orderId)
+                    }
                     _uiState.update { state ->
                         state.copy(
                             busyOrderIds = state.busyOrderIds - orderId,
                             groupedOrders = groupShopOrders(latestOrders),
+                            newOrderBanners =
+                            if (clearNewAlertOnSuccess) {
+                                state.newOrderBanners.filterNot { it.orderId == orderId }
+                            } else {
+                                state.newOrderBanners
+                            },
+                            newOrderChipIds =
+                            if (clearNewAlertOnSuccess) {
+                                state.newOrderChipIds - orderId
+                            } else {
+                                state.newOrderChipIds
+                            },
                         )
                     }
                     shouldRepoll = true
@@ -324,6 +366,86 @@ class ShopDashboardViewModel(
             }
     }
 
+    private fun handleNewOrderAlerts(orders: List<OrderDto>) {
+        val currentCreatedIds =
+            orders.asSequence()
+                .filter { it.status == OrderStatus.CREATED }
+                .map { it.id }
+                .toSet()
+
+        if (!hasEstablishedBaseline) {
+            hasEstablishedBaseline = true
+            seenOrderIds.addAll(orders.map { it.id })
+            return
+        }
+
+        val newlyCreatedOrders =
+            orders.filter { order ->
+                order.status == OrderStatus.CREATED && order.id !in seenOrderIds
+            }
+        seenOrderIds.addAll(orders.map { it.id })
+
+        val expiredChipIds = _uiState.value.newOrderChipIds.filterNot { it in currentCreatedIds }
+        expiredChipIds.forEach(::clearNewOrderChipTimer)
+
+        if (newlyCreatedOrders.isEmpty()) {
+            _uiState.update { state ->
+                state.copy(
+                    newOrderBanners = state.newOrderBanners.filter { it.orderId in currentCreatedIds },
+                    newOrderChipIds = state.newOrderChipIds.filter { it in currentCreatedIds }.toSet(),
+                )
+            }
+            return
+        }
+
+        val addedBanners =
+            newlyCreatedOrders.map { order ->
+                NewOrderBanner(
+                    orderId = order.id,
+                    shortOrderId = OrderCountdown.shortOrderId(order.id),
+                    buyerName = order.buyerName,
+                )
+            }
+        val addedIds = newlyCreatedOrders.map { it.id }.toSet()
+
+        _uiState.update { state ->
+            val retainedBanners =
+                state.newOrderBanners.filter { it.orderId in currentCreatedIds && it.orderId !in addedIds }
+            val retainedChips = state.newOrderChipIds.filter { it in currentCreatedIds }.toSet()
+            state.copy(
+                newOrderBanners = retainedBanners + addedBanners,
+                newOrderChipIds = retainedChips + addedIds,
+            )
+        }
+
+        addedIds.forEach(::scheduleNewOrderChipExpiry)
+
+        if (_uiState.value.isSoundEnabled) {
+            newOrderAlert.play()
+        }
+    }
+
+    private fun scheduleNewOrderChipExpiry(orderId: String) {
+        chipExpiryJobs[orderId]?.cancel()
+        chipExpiryJobs[orderId] =
+            viewModelScope.launch {
+                delay(newChipDurationMillis)
+                chipExpiryJobs.remove(orderId)
+                _uiState.update { state ->
+                    state.copy(newOrderChipIds = state.newOrderChipIds - orderId)
+                }
+            }
+    }
+
+    private fun clearNewOrderChipTimer(orderId: String) {
+        chipExpiryJobs.remove(orderId)?.cancel()
+    }
+
+    private fun clearAllChipTimers() {
+        chipExpiryJobs.values.forEach { it.cancel() }
+        chipExpiryJobs.clear()
+    }
+
     private suspend fun pollOnce() {
         if (_uiState.value.shop == null) {
             shopRepository.getMyShop().onSuccess { myShop ->
@@ -340,6 +462,7 @@ class ShopDashboardViewModel(
         ordersResult.fold(
             onSuccess = { orders ->
                 latestOrders = orders
+                handleNewOrderAlerts(orders)
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
@@ -403,6 +526,7 @@ class ShopDashboardViewModel(
 
     override fun onCleared() {
         stopPolling()
+        clearAllChipTimers()
         super.onCleared()
     }
 }

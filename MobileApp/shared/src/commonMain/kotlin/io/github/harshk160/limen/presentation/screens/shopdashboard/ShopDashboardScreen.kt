@@ -102,11 +102,15 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_pa
 import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
 import io.github.harshk160.limen.generated.resources.shop_dashboard_loading
 import io.github.harshk160.limen.generated.resources.shop_dashboard_logout
+import io.github.harshk160.limen.generated.resources.shop_dashboard_new_badge
+import io.github.harshk160.limen.generated.resources.shop_dashboard_new_order_banner
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_id
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_just_changed
 import io.github.harshk160.limen.generated.resources.shop_dashboard_order_line
 import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_empty
 import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_title
+import io.github.harshk160.limen.generated.resources.shop_dashboard_sound_off
+import io.github.harshk160.limen.generated.resources.shop_dashboard_sound_on
 import io.github.harshk160.limen.generated.resources.shop_dashboard_status_label
 import io.github.harshk160.limen.generated.resources.shop_dashboard_you_receive
 import io.github.harshk160.limen.generated.resources.shop_login_title
@@ -186,11 +190,20 @@ fun ShopDashboardScreen(
             selectedStatus = uiState.selectedStatus,
             isStatusUpdating = uiState.isStatusUpdating,
             canChangeStatus = uiState.shop != null && !uiState.isStatusUpdating,
+            isSoundEnabled = uiState.isSoundEnabled,
             onSelectStatus = { onUiEvent(ShopDashboardUiEvent.SelectShopStatus(it)) },
+            onToggleSound = { onUiEvent(ShopDashboardUiEvent.ToggleSound) },
             onLogout = { onUiEvent(ShopDashboardUiEvent.Logout) },
         )
 
         Divider()
+
+        uiState.newOrderBanners.forEach { banner ->
+            NewOrderAlertBanner(
+                banner = banner,
+                onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissNewOrderBanner(banner.orderId)) },
+            )
+        }
 
         AnimatedVisibility(visible = uiState.isConnectionLost) {
             DashboardBanner(
@@ -234,6 +247,7 @@ fun ShopDashboardScreen(
             OrderBoardColumns(
                 groupedOrders = uiState.groupedOrders,
                 busyOrderIds = uiState.busyOrderIds,
+                newOrderChipIds = uiState.newOrderChipIds,
                 elapsedSincePollMillis = elapsedSincePollMillis,
                 onUiEvent = onUiEvent,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -264,6 +278,43 @@ fun ShopDashboardScreen(
             onSubmit = { onUiEvent(ShopDashboardUiEvent.SubmitOtp) },
             onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissOtpDialog) },
         )
+    }
+}
+
+@Composable
+private fun NewOrderAlertBanner(
+    banner: NewOrderBanner,
+    onDismiss: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = AppTheme.colors.primary,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text =
+                stringResource(
+                    Res.string.shop_dashboard_new_order_banner,
+                    banner.shortOrderId,
+                    banner.buyerName,
+                ),
+                style = AppTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = AppTheme.colors.onPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(Res.string.shop_dashboard_dismiss),
+                    color = AppTheme.colors.onPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
     }
 }
 
@@ -428,7 +479,9 @@ private fun ShopDashboardTopBar(
     selectedStatus: ShopStatus?,
     isStatusUpdating: Boolean,
     canChangeStatus: Boolean,
+    isSoundEnabled: Boolean,
     onSelectStatus: (ShopStatus) -> Unit,
+    onToggleSound: () -> Unit,
     onLogout: () -> Unit,
 ) {
     Surface(
@@ -490,11 +543,36 @@ private fun ShopDashboardTopBar(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            OutlinedButton(
-                onClick = onLogout,
-                shape = RoundedCornerShape(8.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(text = stringResource(Res.string.shop_dashboard_logout))
+                FilterChip(
+                    selected = isSoundEnabled,
+                    onClick = onToggleSound,
+                    label = {
+                        Text(
+                            text =
+                            stringResource(
+                                if (isSoundEnabled) Res.string.shop_dashboard_sound_on else Res.string.shop_dashboard_sound_off,
+                            ),
+                            style = AppTheme.typography.bodySmall,
+                            fontWeight = if (isSoundEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    },
+                    colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = AppTheme.colors.primary.copy(alpha = 0.16f),
+                        selectedLabelColor = AppTheme.colors.primary,
+                    ),
+                )
+
+                OutlinedButton(
+                    onClick = onLogout,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(text = stringResource(Res.string.shop_dashboard_logout))
+                }
             }
         }
     }
@@ -576,6 +654,7 @@ private fun DashboardBanner(
 private fun OrderBoardColumns(
     groupedOrders: GroupedShopOrders,
     busyOrderIds: Set<String>,
+    newOrderChipIds: Set<String>,
     elapsedSincePollMillis: Long,
     onUiEvent: (ShopDashboardUiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -618,6 +697,7 @@ private fun OrderBoardColumns(
                     title = column.title,
                     orders = column.orders,
                     busyOrderIds = busyOrderIds,
+                    newOrderChipIds = newOrderChipIds,
                     elapsedSincePollMillis = elapsedSincePollMillis,
                     onUiEvent = onUiEvent,
                     modifier = Modifier.width(columnWidth).fillMaxHeight(),
@@ -637,6 +717,7 @@ private fun OrderBoardColumn(
     title: String,
     orders: List<OrderDto>,
     busyOrderIds: Set<String>,
+    newOrderChipIds: Set<String>,
     elapsedSincePollMillis: Long,
     onUiEvent: (ShopDashboardUiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -701,6 +782,7 @@ private fun OrderBoardColumn(
                             order = order,
                             elapsedSincePollMillis = elapsedSincePollMillis,
                             isBusy = order.id in busyOrderIds,
+                            isNew = order.id in newOrderChipIds,
                             onUiEvent = onUiEvent,
                         )
                     }
@@ -715,6 +797,7 @@ private fun OrderCard(
     order: OrderDto,
     elapsedSincePollMillis: Long,
     isBusy: Boolean = false,
+    isNew: Boolean = false,
     onUiEvent: ((ShopDashboardUiEvent) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -736,7 +819,11 @@ private fun OrderCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
         color = AppTheme.colors.background,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+        border =
+        BorderStroke(
+            width = if (isNew) 2.dp else 1.dp,
+            color = if (isNew) AppTheme.colors.primary else AppTheme.colors.outline.copy(alpha = 0.5f),
+        ),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -747,16 +834,35 @@ private fun OrderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text =
-                    stringResource(
-                        Res.string.shop_dashboard_order_id,
-                        OrderCountdown.shortOrderId(order.id),
-                    ),
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = AppTheme.colors.text.primary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text =
+                        stringResource(
+                            Res.string.shop_dashboard_order_id,
+                            OrderCountdown.shortOrderId(order.id),
+                        ),
+                        style = AppTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AppTheme.colors.text.primary,
+                    )
+                    if (isNew) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = AppTheme.colors.primary,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.shop_dashboard_new_badge),
+                                style = AppTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = AppTheme.colors.onPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = AppTheme.colors.surfaceContainer,
@@ -1090,13 +1196,13 @@ private fun ShopDashboardScreenPreview() {
             shopName = "Campus Canteen",
             buyerId = "u-buyer-1",
             buyerName = "Buyer One",
-            status = OrderStatus.READY,
+            status = OrderStatus.CREATED,
             lines = lines,
             amounts = calculateOrderAmounts(lines),
             createdAtMillis = 1_000L,
             statusSinceMillis = 1_000L,
             serverNowMillis = 10_000L,
-            approvalDeadlineMillis = null,
+            approvalDeadlineMillis = 190_000L,
             paymentDeadlineMillis = null,
             otp = null,
         )
@@ -1117,6 +1223,8 @@ private fun ShopDashboardScreenPreview() {
                 ),
                 signedInDisplayName = "Campus Canteen Owner",
                 selectedStatus = ShopStatus.ACCEPTING,
+                newOrderBanners = listOf(NewOrderBanner("ord-demo-ab1234", "ab1234", "Buyer One")),
+                newOrderChipIds = setOf("ord-demo-ab1234"),
                 groupedOrders = groupShopOrders(listOf(previewOrder)),
             ),
             elapsedSincePollMillis = 1_000L,
