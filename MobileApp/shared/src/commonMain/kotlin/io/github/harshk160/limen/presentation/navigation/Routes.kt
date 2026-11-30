@@ -68,4 +68,20 @@ data class ShopLoginScreenRoute(val sessionExpired: Boolean = false) : ScreenRou
 @Serializable
 @SerialName("ShopDashboard")
 data object ShopDashboardScreenRoute : ScreenRoute
+
+@Serializable
+@SerialName("BuyerLogin")
+data class BuyerLoginScreenRoute(val sessionExpired: Boolean = false) : ScreenRoute
+
+@Serializable
+@SerialName("ShopList")
+data object ShopListScreenRoute : ScreenRoute
+
+@Serializable
+@SerialName("ShopDetail")
+data class ShopDetailScreenRoute(val shopId: String) : ScreenRoute
+
+@Serializable
+@SerialName("Cart")
+data object CartScreenRoute : ScreenRoute
 // Add new routes below — generate_screen.sh inserts here.

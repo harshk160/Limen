@@ -281,4 +281,10 @@
     <string name="shop_dashboard_pending_settlement_one">Pending settlement: %1$s (1 order)</string>
     <string name="shop_dashboard_pending_settlement_many">Pending settlement: %1$s (%2$d orders)</string>
 
+    <!-- Buyer Login screen (Android buyer app) -->
+    <string name="buyer_login_title">Limen</string>
+    <string name="buyer_login_subtitle">Sign in to browse campus shops and pre-order food.</string>
+    <string name="buyer_login_error_not_buyer">This is the customer app. Please sign in with a customer account.</string>
+    <string name="buyer_login_footer_demo_accounts">Demo accounts are listed in the README.</string>
+
 </resources>
