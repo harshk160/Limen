@@ -44,9 +44,9 @@ import io.github.harshk160.limen.subscription.api.SubscriptionProvider
 import io.github.harshk160.limen.subscription.api.SubscriptionProviderFactory
 import io.github.harshk160.limen.subscription.api.SubscriptionProviderUi
 import io.github.harshk160.limen.util.ApplicationScope
+import io.github.harshk160.limen.util.Constants
 import io.github.harshk160.limen.util.alert.NewOrderAlert
 import io.github.harshk160.limen.util.alert.NoOpNewOrderAlert
-import io.github.harshk160.limen.util.Constants
 import io.github.harshk160.limen.util.defaultAsyncDispatcher
 import io.github.harshk160.limen.util.extensions.nowEpochMillis
 import io.github.harshk160.limen.util.isAndroid
