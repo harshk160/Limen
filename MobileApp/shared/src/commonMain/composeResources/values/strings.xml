@@ -271,4 +271,10 @@
     <string name="shop_otp_dialog_close">Close</string>
     <string name="shop_otp_error_locked">Too many wrong attempts. This order is locked.</string>
 
+    <!-- Shop Dashboard new-order alert -->
+    <string name="shop_dashboard_new_order_banner">New order #%1$s from %2$s</string>
+    <string name="shop_dashboard_new_badge">NEW</string>
+    <string name="shop_dashboard_sound_on">Sound: On</string>
+    <string name="shop_dashboard_sound_off">Sound: Off</string>
+
 </resources>

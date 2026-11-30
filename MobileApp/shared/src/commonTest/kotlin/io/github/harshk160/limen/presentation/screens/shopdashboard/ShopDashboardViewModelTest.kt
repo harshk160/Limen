@@ -22,6 +22,8 @@ import io.github.harshk160.limen.data.source.remote.LimenApiClient
 import io.github.harshk160.limen.data.source.remote.LimenHttpClientFactory
 import io.github.harshk160.limen.data.source.remote.ServerEndpointStore
 import io.github.harshk160.limen.data.source.remote.SessionStore
+import io.github.harshk160.limen.util.alert.NewOrderAlert
+import io.github.harshk160.limen.util.alert.NoOpNewOrderAlert
 import io.github.harshk160.limen.util.logging.TestCapturingLogger
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -56,6 +58,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShopDashboardViewModelTest {
+    private val managedStores = mutableListOf<ViewModelStore>()
+
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 
     private val defaultShop =
@@ -76,6 +80,8 @@ class ShopDashboardViewModelTest {
 
     @AfterTest
     fun tearDown() {
+        managedStores.forEach { it.clear() }
+        managedStores.clear()
         Dispatchers.resetMain()
     }
 
@@ -103,7 +109,16 @@ class ShopDashboardViewModelTest {
         )
     }
 
+    private class RecordingNewOrderAlert : NewOrderAlert {
+        var playCount: Int = 0
+
+        override fun play() {
+            playCount += 1
+        }
+    }
+
     private fun TestScope.createManagedViewModel(
+        newOrderAlert: NewOrderAlert = NoOpNewOrderAlert,
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ): Pair<ShopDashboardViewModel, ViewModelStore> {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -123,7 +138,7 @@ class ShopDashboardViewModelTest {
         val shopRepo = ShopRepository(apiClient, executor)
         val orderRepo = OrderRepository(apiClient, executor)
 
-        val store = ViewModelStore()
+        val store = ViewModelStore().also { managedStores += it }
         val factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -134,6 +149,7 @@ class ShopDashboardViewModelTest {
                     authRepository = authRepo,
                     shopRepository = shopRepo,
                     orderRepository = orderRepo,
+                    newOrderAlert = newOrderAlert,
                 ) as T
             }
         val vm = ViewModelProvider.create(store, factory)[ShopDashboardViewModel::class]
@@ -831,6 +847,218 @@ class ShopDashboardViewModelTest {
         assertFalse(dialog.isLocked)
         assertEquals(OtpDialogError.ServerMessage("Temporary server error"), dialog.error)
         assertTrue(TestCapturingLogger.messages.none { it.contains(attemptOtp) })
+
+        store.clear()
+    }
+
+    @Test
+    fun firstPollIsSilentNewCreatedOrderAlertsOnceAndRepeatedPollsDoNotReAlert() = runTest {
+        val alert = RecordingNewOrderAlert()
+        val existingOrder = sampleOrder("ord-existing-111111", OrderStatus.CREATED, 100L)
+        val newOrder = sampleOrder("ord-new-222222", OrderStatus.CREATED, 200L)
+        var currentOrders = listOf(existingOrder)
+
+        val (vm, store) =
+            createManagedViewModel(newOrderAlert = alert) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders), HttpStatusCode.OK, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        // First successful poll establishes baseline only
+        runCurrent()
+        assertEquals(0, alert.playCount)
+        assertTrue(vm.uiState.value.newOrderBanners.isEmpty())
+        assertTrue(vm.uiState.value.newOrderChipIds.isEmpty())
+
+        // Second poll introduces one new CREATED order -> 1 banner, 1 chip, 1 sound
+        currentOrders = listOf(existingOrder, newOrder)
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+        assertEquals(1, alert.playCount)
+        assertEquals(
+            listOf(NewOrderBanner(newOrder.id, "222222", "Buyer One")),
+            vm.uiState.value.newOrderBanners,
+        )
+        assertEquals(setOf(newOrder.id), vm.uiState.value.newOrderChipIds)
+
+        // Subsequent poll with same orders must NOT re-alert
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+        assertEquals(1, alert.playCount)
+        assertEquals(1, vm.uiState.value.newOrderBanners.size)
+
+        store.clear()
+    }
+
+    @Test
+    fun twoNewOrdersInSamePollTriggerOnlyOneSoundAndBothBanners() = runTest {
+        val alert = RecordingNewOrderAlert()
+        val firstNew = sampleOrder("ord-a-111111", OrderStatus.CREATED, 100L)
+        val secondNew = sampleOrder("ord-b-222222", OrderStatus.CREATED, 200L)
+        var currentOrders: List<OrderDto> = emptyList()
+
+        val (vm, store) =
+            createManagedViewModel(newOrderAlert = alert) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders), HttpStatusCode.OK, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(0, alert.playCount)
+
+        currentOrders = listOf(firstNew, secondNew)
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        assertEquals(1, alert.playCount)
+        assertEquals(listOf(firstNew.id, secondNew.id), vm.uiState.value.newOrderBanners.map { it.orderId })
+        assertEquals(setOf(firstNew.id, secondNew.id), vm.uiState.value.newOrderChipIds)
+
+        store.clear()
+    }
+
+    @Test
+    fun mutedSoundSuppressesPlayButKeepsBannerAndNewChip() = runTest {
+        val alert = RecordingNewOrderAlert()
+        val incoming = sampleOrder("ord-muted-333333", OrderStatus.CREATED, 200L)
+        var currentOrders: List<OrderDto> = emptyList()
+
+        val (vm, store) =
+            createManagedViewModel(newOrderAlert = alert) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders), HttpStatusCode.OK, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        vm.onUiEvent(ShopDashboardUiEvent.ToggleSound)
+        assertFalse(vm.uiState.value.isSoundEnabled)
+
+        currentOrders = listOf(incoming)
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        assertEquals(0, alert.playCount)
+        assertEquals(listOf(incoming.id), vm.uiState.value.newOrderBanners.map { it.orderId })
+        assertEquals(setOf(incoming.id), vm.uiState.value.newOrderChipIds)
+
+        store.clear()
+    }
+
+    @Test
+    fun bannerClearsWhenOrderIsApprovedOrRejected() = runTest {
+        val alert = RecordingNewOrderAlert()
+        val orderA = sampleOrder("ord-a-111111", OrderStatus.CREATED, 100L)
+        val orderB = sampleOrder("ord-b-222222", OrderStatus.CREATED, 200L)
+        val currentOrders = mutableMapOf<String, OrderDto>()
+
+        val (vm, store) =
+            createManagedViewModel(newOrderAlert = alert) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders.values.toList()), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/${orderA.id}/approve" -> {
+                        val updated = sampleOrder(orderA.id, OrderStatus.APPROVED, 300L)
+                        currentOrders[orderA.id] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    HttpMethod.Post to "/shop/orders/${orderB.id}/reject" -> {
+                        val updated = sampleOrder(orderB.id, OrderStatus.REJECTED, 400L)
+                        currentOrders[orderB.id] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        currentOrders[orderA.id] = orderA
+        currentOrders[orderB.id] = orderB
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+        assertEquals(2, vm.uiState.value.newOrderBanners.size)
+
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder(orderA.id))
+        runCurrent()
+        assertEquals(listOf(orderB.id), vm.uiState.value.newOrderBanners.map { it.orderId })
+        assertFalse(orderA.id in vm.uiState.value.newOrderChipIds)
+
+        vm.onUiEvent(ShopDashboardUiEvent.RejectOrder(orderB.id))
+        runCurrent()
+        assertTrue(vm.uiState.value.newOrderBanners.isEmpty())
+        assertTrue(vm.uiState.value.newOrderChipIds.isEmpty())
+
+        store.clear()
+    }
+
+    @Test
+    fun newOrderChipExpiresAfterTenSecondsWhileBannerStaysUntilDismissed() = runTest {
+        val alert = RecordingNewOrderAlert()
+        val incoming = sampleOrder("ord-chip-444444", OrderStatus.CREATED, 100L)
+        var currentOrders: List<OrderDto> = emptyList()
+
+        val (vm, store) =
+            createManagedViewModel(newOrderAlert = alert) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders), HttpStatusCode.OK, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        currentOrders = listOf(incoming)
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+        assertTrue(incoming.id in vm.uiState.value.newOrderChipIds)
+        assertEquals(1, vm.uiState.value.newOrderBanners.size)
+
+        // At 9,999 ms elapsed since detection, chip is still present
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_NEW_CHIP_DURATION_MILLIS - 1L)
+        runCurrent()
+        assertTrue(incoming.id in vm.uiState.value.newOrderChipIds)
+        assertEquals(1, vm.uiState.value.newOrderBanners.size)
+
+        // At 10,000 ms elapsed, chip expires while banner remains until dismissed
+        advanceTimeBy(1L)
+        runCurrent()
+        assertFalse(incoming.id in vm.uiState.value.newOrderChipIds)
+        assertEquals(1, vm.uiState.value.newOrderBanners.size)
+
+        vm.onUiEvent(ShopDashboardUiEvent.DismissNewOrderBanner(incoming.id))
+        assertTrue(vm.uiState.value.newOrderBanners.isEmpty())
 
         store.clear()
     }

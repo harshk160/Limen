@@ -44,6 +44,8 @@ import io.github.harshk160.limen.subscription.api.SubscriptionProvider
 import io.github.harshk160.limen.subscription.api.SubscriptionProviderFactory
 import io.github.harshk160.limen.subscription.api.SubscriptionProviderUi
 import io.github.harshk160.limen.util.ApplicationScope
+import io.github.harshk160.limen.util.alert.NewOrderAlert
+import io.github.harshk160.limen.util.alert.NoOpNewOrderAlert
 import io.github.harshk160.limen.util.Constants
 import io.github.harshk160.limen.util.defaultAsyncDispatcher
 import io.github.harshk160.limen.util.extensions.nowEpochMillis
@@ -189,6 +191,7 @@ private val presentationModule = module {
             authRepository = get(),
             shopRepository = get(),
             orderRepository = get(),
+            newOrderAlert = get(),
         )
     }
 
@@ -245,4 +248,8 @@ private fun isSubscriptionMockActive(): Boolean {
 }
 
 // All Koin modules loaded at startup. platformModule is the expect/actual per-target module.
-internal val appModules: List<Module> get() = platformModule + domainModule + dataModule + presentationModule
+private val defaultAlertModule = module {
+    single<NewOrderAlert> { NoOpNewOrderAlert }
+}
+
+internal val appModules: List<Module> get() = defaultAlertModule + platformModule + domainModule + dataModule + presentationModule

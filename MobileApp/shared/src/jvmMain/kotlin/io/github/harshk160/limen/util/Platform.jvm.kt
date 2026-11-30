@@ -9,6 +9,8 @@ import io.github.harshk160.limen.data.source.preferences.PreferencesDataStorePro
 import io.github.harshk160.limen.data.source.preferences.PreferencesDataStoreProviderImpl
 import io.github.harshk160.limen.presentation.components.ads.AdsManager
 import io.github.harshk160.limen.presentation.components.ads.NoImplAdsManager
+import io.github.harshk160.limen.util.alert.DesktopNewOrderAlert
+import io.github.harshk160.limen.util.alert.NewOrderAlert
 import io.github.harshk160.limen.util.analytics.Analytics
 import io.github.harshk160.limen.util.analytics.NoImplAnalytics
 import io.github.harshk160.limen.util.file.FileManager
@@ -31,6 +33,7 @@ internal actual val platformModule: Module = module {
     single { NoImplFeatureFlagManager } bind FeatureFlagManager::class
     single { NoImplAnalytics } bind Analytics::class
     single { NoImplAdsManager } bind AdsManager::class
+    single<NewOrderAlert> { DesktopNewOrderAlert() }
 }
 
 internal actual fun onApplicationStartPlatformSpecific() {
