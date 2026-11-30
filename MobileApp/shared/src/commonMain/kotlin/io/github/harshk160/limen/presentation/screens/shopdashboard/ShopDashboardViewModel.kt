@@ -8,6 +8,7 @@ import io.github.harshk160.limen.data.repository.AuthRepository
 import io.github.harshk160.limen.data.repository.OrderRepository
 import io.github.harshk160.limen.data.repository.ShopRepository
 import io.github.harshk160.limen.data.source.remote.ApiException
+import io.github.harshk160.limen.presentation.util.OrderCountdown
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,8 @@ class ShopDashboardViewModel(
         const val DEFAULT_POLL_INTERVAL_MILLIS: Long = 3_000L
         private const val CODE_INVALID_TRANSITION = "INVALID_TRANSITION"
         private const val CODE_NOT_FOUND = "NOT_FOUND"
+        private const val CODE_INVALID_OTP = "INVALID_OTP"
+        private const val CODE_OTP_LOCKED = "OTP_LOCKED"
     }
 
     private val _uiState =
@@ -110,6 +113,14 @@ class ShopDashboardViewModel(
                 runOrderAction(orderId) { orderRepository.cancelShopOrder(orderId) }
             }
 
+            is ShopDashboardUiEvent.OpenOtpDialog -> openOtpDialog(event.orderId)
+
+            is ShopDashboardUiEvent.OtpInputChanged -> updateOtpInput(event.rawInput)
+
+            ShopDashboardUiEvent.SubmitOtp -> submitOtp()
+
+            ShopDashboardUiEvent.DismissOtpDialog -> dismissOtpDialog()
+
             ShopDashboardUiEvent.ToggleRecentSection -> {
                 _uiState.update { it.copy(isRecentExpanded = !it.isRecentExpanded) }
             }
@@ -125,13 +136,126 @@ class ShopDashboardViewModel(
             ShopDashboardUiEvent.Logout -> {
                 stopPolling()
                 authRepository.logout()
-                _uiState.update { it.copy(isLoggedOut = true) }
+                _uiState.update { it.copy(otpDialog = null, isLoggedOut = true) }
             }
         }
     }
 
     fun onLogoutHandled() {
         _uiState.update { it.copy(isLoggedOut = false) }
+    }
+
+    private fun openOtpDialog(orderId: String) {
+        if (orderId in _uiState.value.busyOrderIds) return
+        val order = latestOrders.firstOrNull { it.id == orderId } ?: return
+        _uiState.update { state ->
+            state.copy(
+                otpDialog =
+                OtpDialogUiState(
+                    orderId = order.id,
+                    shortOrderId = OrderCountdown.shortOrderId(order.id),
+                    buyerName = order.buyerName,
+                ),
+            )
+        }
+    }
+
+    private fun updateOtpInput(rawInput: String) {
+        _uiState.update { state ->
+            val dialog = state.otpDialog ?: return@update state
+            if (dialog.isSubmitting || dialog.isLocked) return@update state
+            val sanitized = rawInput.filter(Char::isDigit).take(PICKUP_OTP_LENGTH)
+            state.copy(
+                otpDialog =
+                dialog.copy(
+                    otpInput = sanitized,
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    private fun dismissOtpDialog() {
+        _uiState.update { state ->
+            val dialog = state.otpDialog ?: return@update state
+            if (dialog.isSubmitting) return@update state
+            state.copy(otpDialog = null)
+        }
+    }
+
+    private fun submitOtp() {
+        val currentState = _uiState.value
+        val dialog = currentState.otpDialog ?: return
+        if (!dialog.isSubmitEnabled || dialog.orderId in currentState.busyOrderIds) return
+
+        val otpToSubmit = dialog.otpInput
+        _uiState.update { state ->
+            val latestDialog = state.otpDialog ?: return@update state
+            state.copy(
+                busyOrderIds = state.busyOrderIds + dialog.orderId,
+                otpDialog = latestDialog.copy(isSubmitting = true, error = null),
+            )
+        }
+
+        viewModelScope.launch {
+            val result = orderRepository.completeOrder(dialog.orderId, otpToSubmit)
+            var shouldRepoll = false
+
+            result.fold(
+                onSuccess = { updatedOrder ->
+                    applyUpdatedOrderLocally(updatedOrder)
+                    _uiState.update { state ->
+                        state.copy(
+                            busyOrderIds = state.busyOrderIds - dialog.orderId,
+                            otpDialog = null,
+                            groupedOrders = groupShopOrders(latestOrders),
+                        )
+                    }
+                    shouldRepoll = true
+                },
+                onFailure = { throwable ->
+                    val apiError = throwable as? ApiException
+                    val errorCode = apiError?.code
+                    val isLocked = errorCode == CODE_OTP_LOCKED
+                    val dialogError =
+                        when (errorCode) {
+                            CODE_OTP_LOCKED -> OtpDialogError.Locked
+
+                            CODE_INVALID_OTP ->
+                                OtpDialogError.ServerMessage(
+                                    apiError.message,
+                                )
+
+                            else -> {
+                                if (errorCode == CODE_INVALID_TRANSITION || errorCode == CODE_NOT_FOUND) {
+                                    shouldRepoll = true
+                                }
+                                OtpDialogError.ServerMessage(
+                                    apiError?.message ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE,
+                                )
+                            }
+                        }
+
+                    _uiState.update { state ->
+                        val activeDialog = state.otpDialog
+                        state.copy(
+                            busyOrderIds = state.busyOrderIds - dialog.orderId,
+                            otpDialog =
+                            activeDialog?.copy(
+                                otpInput = "",
+                                isSubmitting = false,
+                                isLocked = isLocked,
+                                error = dialogError,
+                            ),
+                        )
+                    }
+                },
+            )
+
+            if (shouldRepoll) {
+                pollOnce()
+            }
+        }
     }
 
     private fun runOrderAction(

@@ -262,4 +262,13 @@
     <string name="shop_cancel_dialog_back">Back</string>
     <string name="shop_dashboard_order_just_changed">This order just changed. Refreshing…</string>
 
+    <!-- Shop Dashboard pickup OTP dialog -->
+    <string name="shop_action_enter_pickup_otp">Enter pickup OTP</string>
+    <string name="shop_otp_dialog_title">Pickup OTP — #%1$s</string>
+    <string name="shop_otp_dialog_subtitle">Enter the 4-digit pickup code from %1$s.</string>
+    <string name="shop_otp_field_label">4-digit OTP</string>
+    <string name="shop_otp_dialog_complete">Complete order</string>
+    <string name="shop_otp_dialog_close">Close</string>
+    <string name="shop_otp_error_locked">Too many wrong attempts. This order is locked.</string>
+
 </resources>

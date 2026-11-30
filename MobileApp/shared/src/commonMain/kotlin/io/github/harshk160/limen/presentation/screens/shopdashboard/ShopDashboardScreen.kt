@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +45,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -71,6 +81,7 @@ import io.github.harshk160.limen.generated.resources.order_status_ready
 import io.github.harshk160.limen.generated.resources.order_status_rejected
 import io.github.harshk160.limen.generated.resources.shop_action_approve
 import io.github.harshk160.limen.generated.resources.shop_action_cancel_order
+import io.github.harshk160.limen.generated.resources.shop_action_enter_pickup_otp
 import io.github.harshk160.limen.generated.resources.shop_action_mark_ready
 import io.github.harshk160.limen.generated.resources.shop_action_reject
 import io.github.harshk160.limen.generated.resources.shop_action_start_preparing
@@ -99,6 +110,12 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_title
 import io.github.harshk160.limen.generated.resources.shop_dashboard_status_label
 import io.github.harshk160.limen.generated.resources.shop_dashboard_you_receive
 import io.github.harshk160.limen.generated.resources.shop_login_title
+import io.github.harshk160.limen.generated.resources.shop_otp_dialog_close
+import io.github.harshk160.limen.generated.resources.shop_otp_dialog_complete
+import io.github.harshk160.limen.generated.resources.shop_otp_dialog_subtitle
+import io.github.harshk160.limen.generated.resources.shop_otp_dialog_title
+import io.github.harshk160.limen.generated.resources.shop_otp_error_locked
+import io.github.harshk160.limen.generated.resources.shop_otp_field_label
 import io.github.harshk160.limen.generated.resources.shop_status_accepting
 import io.github.harshk160.limen.generated.resources.shop_status_paused
 import io.github.harshk160.limen.generated.resources.shop_status_rush
@@ -239,12 +256,129 @@ fun ShopDashboardScreen(
             onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissCancelOrder) },
         )
     }
+
+    uiState.otpDialog?.let { otpDialog ->
+        PickupOtpDialog(
+            dialog = otpDialog,
+            onOtpChange = { onUiEvent(ShopDashboardUiEvent.OtpInputChanged(it)) },
+            onSubmit = { onUiEvent(ShopDashboardUiEvent.SubmitOtp) },
+            onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissOtpDialog) },
+        )
+    }
 }
 
 @Composable
 private fun resolveDashboardMessage(message: DashboardMessage): String = when (message) {
     DashboardMessage.OrderJustChanged -> stringResource(Res.string.shop_dashboard_order_just_changed)
     is DashboardMessage.Text -> message.message
+}
+
+@Composable
+private fun resolveOtpErrorText(error: OtpDialogError): String = when (error) {
+    OtpDialogError.Locked -> stringResource(Res.string.shop_otp_error_locked)
+    is OtpDialogError.ServerMessage -> error.message
+}
+
+@Composable
+private fun PickupOtpDialog(
+    dialog: OtpDialogUiState,
+    onOtpChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val submitOnEnterModifier =
+        Modifier.onPreviewKeyEvent { keyEvent ->
+            if (
+                keyEvent.type == KeyEventType.KeyDown &&
+                (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) &&
+                dialog.isSubmitEnabled
+            ) {
+                onSubmit()
+                true
+            } else {
+                false
+            }
+        }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!dialog.isSubmitting) onDismiss()
+        },
+        title = {
+            Text(
+                text = stringResource(Res.string.shop_otp_dialog_title, dialog.shortOrderId),
+                style = AppTheme.typography.h6,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(Res.string.shop_otp_dialog_subtitle, dialog.buyerName),
+                    style = AppTheme.typography.bodyMedium,
+                    color = AppTheme.colors.text.secondary,
+                )
+                OutlinedTextField(
+                    value = dialog.otpInput,
+                    onValueChange = onOtpChange,
+                    label = { Text(stringResource(Res.string.shop_otp_field_label)) },
+                    singleLine = true,
+                    enabled = !dialog.isSubmitting && !dialog.isLocked,
+                    isError = dialog.error != null,
+                    supportingText =
+                    dialog.error?.let { error ->
+                        {
+                            Text(
+                                text = resolveOtpErrorText(error),
+                                color = AppTheme.colors.status.error,
+                            )
+                        }
+                    },
+                    keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions =
+                    KeyboardActions(
+                        onDone = {
+                            if (dialog.isSubmitEnabled) onSubmit()
+                        },
+                    ),
+                    modifier = Modifier.fillMaxWidth().then(submitOnEnterModifier),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onSubmit,
+                enabled = dialog.isSubmitEnabled,
+                colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colors.primary,
+                    contentColor = AppTheme.colors.onPrimary,
+                ),
+            ) {
+                if (dialog.isSubmitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = AppTheme.colors.onPrimary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(text = stringResource(Res.string.shop_otp_dialog_complete))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !dialog.isSubmitting,
+            ) {
+                Text(text = stringResource(Res.string.shop_otp_dialog_close))
+            }
+        },
+    )
 }
 
 @Composable
@@ -840,7 +974,27 @@ private fun OrderCardActions(
             }
         }
 
-        OrderStatus.READY,
+        OrderStatus.READY -> {
+            Button(
+                onClick = { onUiEvent(ShopDashboardUiEvent.OpenOtpDialog(order.id)) },
+                enabled = !isBusy,
+                shape = buttonShape,
+                contentPadding = compactPadding,
+                colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colors.primary,
+                    contentColor = AppTheme.colors.onPrimary,
+                ),
+                modifier = Modifier.fillMaxWidth().height(34.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.shop_action_enter_pickup_otp),
+                    style = AppTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
         OrderStatus.COMPLETED,
         OrderStatus.REJECTED,
         OrderStatus.APPROVAL_TIMED_OUT,
@@ -936,13 +1090,13 @@ private fun ShopDashboardScreenPreview() {
             shopName = "Campus Canteen",
             buyerId = "u-buyer-1",
             buyerName = "Buyer One",
-            status = OrderStatus.CREATED,
+            status = OrderStatus.READY,
             lines = lines,
             amounts = calculateOrderAmounts(lines),
             createdAtMillis = 1_000L,
             statusSinceMillis = 1_000L,
             serverNowMillis = 10_000L,
-            approvalDeadlineMillis = 190_000L,
+            approvalDeadlineMillis = null,
             paymentDeadlineMillis = null,
             otp = null,
         )
