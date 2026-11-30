@@ -287,4 +287,17 @@
     <string name="buyer_login_error_not_buyer">This is the customer app. Please sign in with a customer account.</string>
     <string name="buyer_login_footer_demo_accounts">Demo accounts are listed in the README.</string>
 
+    <!-- Buyer Shop List screen (Android buyer app) -->
+    <string name="buyer_shop_list_title">Campus shops</string>
+    <string name="buyer_shop_list_refresh">Refresh</string>
+    <string name="buyer_shop_list_logout">Logout</string>
+    <string name="buyer_shop_list_show_paused">Show shops that aren\&#39;t accepting orders</string>
+    <string name="buyer_shop_list_loading">Loading shops…</string>
+    <string name="buyer_shop_list_empty">No shops are available right now.</string>
+    <string name="buyer_shop_list_unreachable">Can\&#39;t reach the server — retrying…</string>
+    <string name="buyer_shop_list_prep_time">~%1$d min</string>
+    <string name="buyer_shop_status_accepting">Accepting</string>
+    <string name="buyer_shop_status_rush">Busy — slower</string>
+    <string name="buyer_shop_status_paused">Not accepting</string>
+
 </resources>

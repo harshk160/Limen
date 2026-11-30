@@ -38,6 +38,7 @@ import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewM
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardViewModel
+import io.github.harshk160.limen.presentation.screens.shoplist.ShopListViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsViewModel
 import io.github.harshk160.limen.subscription.api.MockSubscriptionProvider
@@ -203,6 +204,13 @@ private val presentationModule = module {
             authRepository = get(),
             endpointStore = get(),
             initialSessionExpired = sessionExpired,
+        )
+    }
+
+    viewModel {
+        ShopListViewModel(
+            authRepository = get(),
+            shopRepository = get(),
         )
     }
 

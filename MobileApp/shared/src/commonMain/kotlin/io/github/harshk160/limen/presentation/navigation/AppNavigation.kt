@@ -66,6 +66,8 @@ import io.github.harshk160.limen.presentation.screens.profile.ProfileScreen
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardScreen
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardViewModel
+import io.github.harshk160.limen.presentation.screens.shoplist.ShopListScreen
+import io.github.harshk160.limen.presentation.screens.shoplist.ShopListViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginScreen
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
 import io.github.harshk160.limen.presentation.screens.signin.SignInScreen
@@ -434,19 +436,12 @@ private fun BuyerNavigation() {
                 }
 
                 entry<ShopListScreenRoute> {
-                    Box(
-                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                authRepository.logout()
-                                replaceRoot(BuyerLoginScreenRoute())
-                            },
-                        ) {
-                            Text("Logout")
-                        }
-                    }
+                    val viewModel = koinViewModel<ShopListViewModel>()
+                    ShopListScreen(
+                        viewModel = viewModel,
+                        onShopClick = { shopId -> backStack.add(ShopDetailScreenRoute(shopId)) },
+                        onLoggedOut = { replaceRoot(BuyerLoginScreenRoute()) },
+                    )
                 }
 
                 entry<ShopDetailScreenRoute> {
