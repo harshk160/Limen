@@ -33,6 +33,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -333,5 +334,287 @@ class ShopDashboardViewModelTest {
         advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS * 5)
         runCurrent()
         assertEquals(2, ordersPollCount)
+    }
+
+    @Test
+    fun actionEventsCallExpectedEndpointsAndMoveOrdersToTargetColumns() = runTest {
+        val currentOrders =
+            mutableMapOf(
+                "ord-1" to sampleOrder("ord-1", OrderStatus.CREATED, 100L),
+                "ord-2" to sampleOrder("ord-2", OrderStatus.CREATED, 200L),
+                "ord-3" to sampleOrder("ord-3", OrderStatus.PAYMENT_CONFIRMED, 300L),
+                "ord-4" to sampleOrder("ord-4", OrderStatus.PREPARING, 400L),
+                "ord-5" to sampleOrder("ord-5", OrderStatus.PAYMENT_CONFIRMED, 500L),
+            )
+        val calledPaths = mutableListOf<String>()
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                val path = request.url.encodedPath
+                when {
+                    request.method == HttpMethod.Get && path == "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    request.method == HttpMethod.Get && path == "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders.values.toList()), HttpStatusCode.OK, jsonHeaders)
+
+                    request.method == HttpMethod.Post && path == "/shop/orders/ord-1/approve" -> {
+                        calledPaths += path
+                        val updated = sampleOrder("ord-1", OrderStatus.APPROVED, 1_100L)
+                        currentOrders["ord-1"] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    request.method == HttpMethod.Post && path == "/shop/orders/ord-2/reject" -> {
+                        calledPaths += path
+                        val updated = sampleOrder("ord-2", OrderStatus.REJECTED, 1_200L)
+                        currentOrders["ord-2"] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    request.method == HttpMethod.Post && path == "/shop/orders/ord-3/prepare" -> {
+                        calledPaths += path
+                        val updated = sampleOrder("ord-3", OrderStatus.PREPARING, 1_300L)
+                        currentOrders["ord-3"] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    request.method == HttpMethod.Post && path == "/shop/orders/ord-4/ready" -> {
+                        calledPaths += path
+                        val updated = sampleOrder("ord-4", OrderStatus.READY, 1_400L)
+                        currentOrders["ord-4"] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    request.method == HttpMethod.Post && path == "/shop/orders/ord-5/cancel" -> {
+                        calledPaths += path
+                        val updated = sampleOrder("ord-5", OrderStatus.CANCELLED, 1_500L)
+                        currentOrders["ord-5"] = updated
+                        respond(Json.encodeToString(updated), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} $path")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder("ord-1"))
+        runCurrent()
+        assertEquals(listOf("ord-1"), vm.uiState.value.groupedOrders.waitingForPaymentOrders.map { it.id })
+
+        vm.onUiEvent(ShopDashboardUiEvent.RejectOrder("ord-2"))
+        runCurrent()
+        assertTrue(vm.uiState.value.groupedOrders.recentOrders.any { it.id == "ord-2" })
+
+        vm.onUiEvent(ShopDashboardUiEvent.PrepareOrder("ord-3"))
+        runCurrent()
+        assertTrue(vm.uiState.value.groupedOrders.preparingOrders.any { it.id == "ord-3" })
+
+        vm.onUiEvent(ShopDashboardUiEvent.MarkOrderReady("ord-4"))
+        runCurrent()
+        assertEquals(listOf("ord-4"), vm.uiState.value.groupedOrders.readyOrders.map { it.id })
+
+        vm.onUiEvent(ShopDashboardUiEvent.RequestCancelOrder("ord-5"))
+        vm.onUiEvent(ShopDashboardUiEvent.ConfirmCancelOrder)
+        runCurrent()
+        assertTrue(vm.uiState.value.groupedOrders.recentOrders.any { it.id == "ord-5" })
+
+        assertEquals(
+            listOf(
+                "/shop/orders/ord-1/approve",
+                "/shop/orders/ord-2/reject",
+                "/shop/orders/ord-3/prepare",
+                "/shop/orders/ord-4/ready",
+                "/shop/orders/ord-5/cancel",
+            ),
+            calledPaths,
+        )
+
+        store.clear()
+    }
+
+    @Test
+    fun perOrderBusyFlagBlocksDoubleClickAndSendsOnlyOneRequest() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var approveCalls = 0
+        val created = sampleOrder("ord-1", OrderStatus.CREATED, 100L)
+        val approved = sampleOrder("ord-1", OrderStatus.APPROVED, 200L)
+        var current = created
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(current)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/ord-1/approve" -> {
+                        approveCalls += 1
+                        gate.await()
+                        current = approved
+                        respond(Json.encodeToString(approved), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder("ord-1"))
+        runCurrent()
+        assertTrue("ord-1" in vm.uiState.value.busyOrderIds)
+
+        // Second click while in flight must be ignored
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder("ord-1"))
+        runCurrent()
+        assertEquals(1, approveCalls)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertFalse("ord-1" in vm.uiState.value.busyOrderIds)
+        assertEquals(1, approveCalls)
+        assertEquals(listOf("ord-1"), vm.uiState.value.groupedOrders.waitingForPaymentOrders.map { it.id })
+
+        store.clear()
+    }
+
+    @Test
+    fun actionFailureShowsErrorMessageAndReEnablesOrderButtons() = runTest {
+        val order = sampleOrder("ord-1", OrderStatus.CREATED, 100L)
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(order)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/ord-1/approve" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("INTERNAL_ERROR", "Database temporarily unavailable")),
+                            HttpStatusCode.InternalServerError,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder("ord-1"))
+        runCurrent()
+
+        assertFalse("ord-1" in vm.uiState.value.busyOrderIds)
+        assertEquals(
+            DashboardMessage.Text("Database temporarily unavailable"),
+            vm.uiState.value.actionMessage,
+        )
+
+        vm.onUiEvent(ShopDashboardUiEvent.DismissActionMessage)
+        assertNull(vm.uiState.value.actionMessage)
+
+        store.clear()
+    }
+
+    @Test
+    fun invalidTransitionShowsOrderJustChangedAndTriggersImmediateRepoll() = runTest {
+        var ordersPollCount = 0
+        val created = sampleOrder("ord-1", OrderStatus.CREATED, 100L)
+        val timedOut = sampleOrder("ord-1", OrderStatus.APPROVAL_TIMED_OUT, 200L)
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" -> {
+                        ordersPollCount += 1
+                        val list = if (ordersPollCount == 1) listOf(created) else listOf(timedOut)
+                        respond(Json.encodeToString(list), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    HttpMethod.Post to "/shop/orders/ord-1/approve" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("INVALID_TRANSITION", "Order already expired")),
+                            HttpStatusCode.Conflict,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(1, ordersPollCount)
+
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder("ord-1"))
+        runCurrent()
+
+        assertEquals(DashboardMessage.OrderJustChanged, vm.uiState.value.actionMessage)
+        assertFalse("ord-1" in vm.uiState.value.busyOrderIds)
+        assertEquals(2, ordersPollCount)
+        assertTrue(vm.uiState.value.groupedOrders.newOrders.isEmpty())
+        assertEquals(listOf("ord-1"), vm.uiState.value.groupedOrders.recentOrders.map { it.id })
+
+        store.clear()
+    }
+
+    @Test
+    fun cancelRequiresConfirmationAndDoesNotCallApiBeforeConfirm() = runTest {
+        var cancelCalls = 0
+        val paid = sampleOrder("ord-1", OrderStatus.PAYMENT_CONFIRMED, 100L)
+        val cancelled = sampleOrder("ord-1", OrderStatus.CANCELLED, 200L)
+        var current = paid
+
+        val (vm, store) =
+            createManagedViewModel { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(listOf(current)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/ord-1/cancel" -> {
+                        cancelCalls += 1
+                        current = cancelled
+                        respond(Json.encodeToString(cancelled), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+
+        // Requesting cancel only opens confirmation dialog — zero API calls
+        vm.onUiEvent(ShopDashboardUiEvent.RequestCancelOrder("ord-1"))
+        runCurrent()
+        assertEquals("ord-1", vm.uiState.value.pendingCancelOrderId)
+        assertEquals(0, cancelCalls)
+
+        // Backing out cancels nothing
+        vm.onUiEvent(ShopDashboardUiEvent.DismissCancelOrder)
+        runCurrent()
+        assertNull(vm.uiState.value.pendingCancelOrderId)
+        assertEquals(0, cancelCalls)
+
+        // Confirming actually calls cancel
+        vm.onUiEvent(ShopDashboardUiEvent.RequestCancelOrder("ord-1"))
+        vm.onUiEvent(ShopDashboardUiEvent.ConfirmCancelOrder)
+        runCurrent()
+        assertNull(vm.uiState.value.pendingCancelOrderId)
+        assertEquals(1, cancelCalls)
+        assertEquals(listOf("ord-1"), vm.uiState.value.groupedOrders.recentOrders.map { it.id })
+
+        store.clear()
     }
 }

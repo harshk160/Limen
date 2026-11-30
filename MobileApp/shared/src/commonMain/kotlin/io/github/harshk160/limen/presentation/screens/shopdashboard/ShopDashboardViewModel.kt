@@ -3,6 +3,7 @@ package io.github.harshk160.limen.presentation.screens.shopdashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.harshk160.limen.core.domain.ShopStatus
+import io.github.harshk160.limen.core.dto.OrderDto
 import io.github.harshk160.limen.data.repository.AuthRepository
 import io.github.harshk160.limen.data.repository.OrderRepository
 import io.github.harshk160.limen.data.repository.ShopRepository
@@ -26,6 +27,8 @@ class ShopDashboardViewModel(
 ) : ViewModel() {
     companion object {
         const val DEFAULT_POLL_INTERVAL_MILLIS: Long = 3_000L
+        private const val CODE_INVALID_TRANSITION = "INVALID_TRANSITION"
+        private const val CODE_NOT_FOUND = "NOT_FOUND"
     }
 
     private val _uiState =
@@ -37,6 +40,7 @@ class ShopDashboardViewModel(
     val uiState: StateFlow<ShopDashboardUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var latestOrders: List<OrderDto> = emptyList()
 
     init {
         authRepository.currentSession
@@ -74,12 +78,48 @@ class ShopDashboardViewModel(
         when (event) {
             is ShopDashboardUiEvent.SelectShopStatus -> updateShopStatus(event.status)
 
+            is ShopDashboardUiEvent.ApproveOrder -> {
+                runOrderAction(event.orderId) { orderRepository.approveOrder(event.orderId) }
+            }
+
+            is ShopDashboardUiEvent.RejectOrder -> {
+                runOrderAction(event.orderId) { orderRepository.rejectOrder(event.orderId) }
+            }
+
+            is ShopDashboardUiEvent.PrepareOrder -> {
+                runOrderAction(event.orderId) { orderRepository.prepareOrder(event.orderId) }
+            }
+
+            is ShopDashboardUiEvent.MarkOrderReady -> {
+                runOrderAction(event.orderId) { orderRepository.readyOrder(event.orderId) }
+            }
+
+            is ShopDashboardUiEvent.RequestCancelOrder -> {
+                if (event.orderId !in _uiState.value.busyOrderIds) {
+                    _uiState.update { it.copy(pendingCancelOrderId = event.orderId) }
+                }
+            }
+
+            ShopDashboardUiEvent.DismissCancelOrder -> {
+                _uiState.update { it.copy(pendingCancelOrderId = null) }
+            }
+
+            ShopDashboardUiEvent.ConfirmCancelOrder -> {
+                val orderId = _uiState.value.pendingCancelOrderId ?: return
+                _uiState.update { it.copy(pendingCancelOrderId = null) }
+                runOrderAction(orderId) { orderRepository.cancelShopOrder(orderId) }
+            }
+
             ShopDashboardUiEvent.ToggleRecentSection -> {
                 _uiState.update { it.copy(isRecentExpanded = !it.isRecentExpanded) }
             }
 
             ShopDashboardUiEvent.DismissStatusError -> {
                 _uiState.update { it.copy(statusErrorMessage = null) }
+            }
+
+            ShopDashboardUiEvent.DismissActionMessage -> {
+                _uiState.update { it.copy(actionMessage = null) }
             }
 
             ShopDashboardUiEvent.Logout -> {
@@ -92,6 +132,72 @@ class ShopDashboardViewModel(
 
     fun onLogoutHandled() {
         _uiState.update { it.copy(isLoggedOut = false) }
+    }
+
+    private fun runOrderAction(
+        orderId: String,
+        action: suspend () -> Result<OrderDto>,
+    ) {
+        if (orderId in _uiState.value.busyOrderIds) return
+
+        _uiState.update { state ->
+            state.copy(
+                busyOrderIds = state.busyOrderIds + orderId,
+                actionMessage = null,
+            )
+        }
+
+        viewModelScope.launch {
+            val result = action()
+            var shouldRepoll = false
+
+            result.fold(
+                onSuccess = { updatedOrder ->
+                    applyUpdatedOrderLocally(updatedOrder)
+                    _uiState.update { state ->
+                        state.copy(
+                            busyOrderIds = state.busyOrderIds - orderId,
+                            groupedOrders = groupShopOrders(latestOrders),
+                        )
+                    }
+                    shouldRepoll = true
+                },
+                onFailure = { throwable ->
+                    val apiError = throwable as? ApiException
+                    val isStaleOrder =
+                        apiError?.code == CODE_INVALID_TRANSITION || apiError?.code == CODE_NOT_FOUND
+                    val message =
+                        if (isStaleOrder) {
+                            shouldRepoll = true
+                            DashboardMessage.OrderJustChanged
+                        } else {
+                            DashboardMessage.Text(
+                                apiError?.message ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE,
+                            )
+                        }
+                    _uiState.update { state ->
+                        state.copy(
+                            busyOrderIds = state.busyOrderIds - orderId,
+                            actionMessage = message,
+                        )
+                    }
+                },
+            )
+
+            if (shouldRepoll) {
+                pollOnce()
+            }
+        }
+    }
+
+    private fun applyUpdatedOrderLocally(updatedOrder: OrderDto) {
+        val index = latestOrders.indexOfFirst { it.id == updatedOrder.id }
+        latestOrders =
+            if (index >= 0) {
+                latestOrders.toMutableList().apply { set(index, updatedOrder) }
+            } else {
+                latestOrders + updatedOrder
+            }
     }
 
     private suspend fun pollOnce() {
@@ -109,6 +215,7 @@ class ShopDashboardViewModel(
         val ordersResult = orderRepository.listShopOrders()
         ordersResult.fold(
             onSuccess = { orders ->
+                latestOrders = orders
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
