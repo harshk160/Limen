@@ -41,11 +41,11 @@ import io.github.harshk160.limen.generated.resources.bottom_nav_label_gallery
 import io.github.harshk160.limen.generated.resources.bottom_nav_label_home
 import io.github.harshk160.limen.generated.resources.bottom_nav_label_profile
 import io.github.harshk160.limen.presentation.screens.account.AccountScreen
+import io.github.harshk160.limen.presentation.screens.account.AccountViewModel
 import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginScreen
 import io.github.harshk160.limen.presentation.screens.buyerlogin.BuyerLoginViewModel
 import io.github.harshk160.limen.presentation.screens.cart.CartScreen
 import io.github.harshk160.limen.presentation.screens.cart.CartViewModel
-import io.github.harshk160.limen.presentation.screens.account.AccountViewModel
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceScreen
 import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanceViewModel
 import io.github.harshk160.limen.presentation.screens.gallery.GalleryScreen

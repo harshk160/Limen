@@ -18,11 +18,10 @@ data class BuyerLoginUiState(
     val error: BuyerLoginError? = null,
     val isAuthenticated: Boolean = false,
 ) {
-    override fun toString(): String =
-        "BuyerLoginUiState(email=$email, password=<redacted>, serverUrl=$serverUrl, " +
-            "isServerSectionExpanded=$isServerSectionExpanded, serverUrlError=$serverUrlError, " +
-            "isServerUrlSaved=$isServerUrlSaved, isLoading=$isLoading, error=$error, " +
-            "isAuthenticated=$isAuthenticated)"
+    override fun toString(): String = "BuyerLoginUiState(email=$email, password=<redacted>, serverUrl=$serverUrl, " +
+        "isServerSectionExpanded=$isServerSectionExpanded, serverUrlError=$serverUrlError, " +
+        "isServerUrlSaved=$isServerUrlSaved, isLoading=$isLoading, error=$error, " +
+        "isAuthenticated=$isAuthenticated)"
 }
 
 sealed interface BuyerLoginUiEvent {
