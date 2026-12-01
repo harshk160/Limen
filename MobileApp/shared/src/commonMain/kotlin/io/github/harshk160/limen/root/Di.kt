@@ -36,6 +36,7 @@ import io.github.harshk160.limen.presentation.screens.gallery.GalleryViewModel
 import io.github.harshk160.limen.presentation.screens.generationresult.GenerationResultViewModel
 import io.github.harshk160.limen.presentation.screens.home.HomeViewModel
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewModel
+import io.github.harshk160.limen.presentation.screens.orderstatus.OrderStatusViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.profile.ProfileViewModel
 import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboardViewModel
@@ -227,6 +228,13 @@ private val presentationModule = module {
     viewModel {
         CartViewModel(
             cartStore = get(),
+            orderRepository = get(),
+        )
+    }
+
+    viewModel { (orderId: String) ->
+        OrderStatusViewModel(
+            orderId = orderId,
             orderRepository = get(),
         )
     }
