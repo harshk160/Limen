@@ -7,8 +7,7 @@ sealed interface UpiLaunchResult {
         val activityOk: Boolean,
         val response: String?,
     ) : UpiLaunchResult {
-        override fun toString(): String =
-            "Returned(activityOk=$activityOk, response=${if (response != null) "<redacted>" else "null"})"
+        override fun toString(): String = "Returned(activityOk=$activityOk, response=${if (response != null) "<redacted>" else "null"})"
     }
 
     data object NoUpiApp : UpiLaunchResult

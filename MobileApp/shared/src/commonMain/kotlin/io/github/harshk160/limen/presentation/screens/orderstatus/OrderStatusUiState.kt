@@ -186,7 +186,6 @@ data class OrderStatusUiState(
             return currentPayment.status == PaymentStatus.CREATED || currentPayment.status == PaymentStatus.PENDING
         }
 
-
     val isPayWithUpiEnabled: Boolean
         get() = order?.status == OrderStatus.APPROVED && hasPaymentTimeLeft && !isPaymentActionInFlight
 
