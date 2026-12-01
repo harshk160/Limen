@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.PaymentStatus
 import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.PaymentDto
 import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderLine
 import io.github.harshk160.limen.core.money.calculateOrderAmounts
@@ -69,10 +71,34 @@ import io.github.harshk160.limen.generated.resources.buyer_order_msg_created_no_
 import io.github.harshk160.limen.generated.resources.buyer_order_msg_payment_confirmed
 import io.github.harshk160.limen.generated.resources.buyer_order_msg_preparing
 import io.github.harshk160.limen.generated.resources.buyer_order_msg_ready
+import io.github.harshk160.limen.generated.resources.buyer_order_no_upi_body
+import io.github.harshk160.limen.generated.resources.buyer_order_no_upi_cancel
+import io.github.harshk160.limen.generated.resources.buyer_order_no_upi_demo_button
+import io.github.harshk160.limen.generated.resources.buyer_order_no_upi_title
 import io.github.harshk160.limen.generated.resources.buyer_order_otp_subtitle
 import io.github.harshk160.limen.generated.resources.buyer_order_otp_title
-import io.github.harshk160.limen.generated.resources.buyer_order_pay_with_upi
-import io.github.harshk160.limen.generated.resources.buyer_order_payment_next_step
+import io.github.harshk160.limen.generated.resources.buyer_order_pay_amount_with_upi
+import io.github.harshk160.limen.generated.resources.buyer_order_pay_opening_upi
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_check_status
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_demo_verify_button
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_demo_verify_note
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_in_progress
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_not_payable
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_not_reported
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_verification_disabled
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_failed
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_late_attention
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_mode_label
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_pending
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_refund_pending
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_refunded
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_reported
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_self_report
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_title
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_try_again
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_unknown
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_verification_pending
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_verified
 import io.github.harshk160.limen.generated.resources.buyer_order_status_back_to_shops
 import io.github.harshk160.limen.generated.resources.buyer_order_status_just_changed
 import io.github.harshk160.limen.generated.resources.buyer_order_status_loading
@@ -87,6 +113,7 @@ import io.github.harshk160.limen.generated.resources.buyer_order_step_preparing
 import io.github.harshk160.limen.generated.resources.buyer_order_step_ready
 import io.github.harshk160.limen.generated.resources.buyer_order_summary_title
 import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
+import io.github.harshk160.limen.payment.LocalUpiLauncher
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -120,6 +147,8 @@ fun OrderStatusScreen(
     onBackToShops: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val upiLauncher = LocalUpiLauncher.current
+
     Column(
         modifier =
         modifier
@@ -172,6 +201,35 @@ fun OrderStatusScreen(
                             Text(
                                 text = stringResource(Res.string.shop_dashboard_dismiss),
                                 color = AppTheme.colors.status.warning,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = uiState.paymentError != null) {
+            uiState.paymentError?.let { error ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.status.errorContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = resolvePaymentErrorText(error),
+                            style = AppTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = AppTheme.colors.status.error,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        TextButton(onClick = { onUiEvent(OrderStatusUiEvent.DismissPaymentError) }) {
+                            Text(
+                                text = stringResource(Res.string.shop_dashboard_dismiss),
+                                color = AppTheme.colors.status.error,
                             )
                         }
                     }
@@ -232,6 +290,8 @@ fun OrderStatusScreen(
             uiState.order != null -> {
                 val order = uiState.order
                 val progressDisplay = uiState.progressDisplay
+                val payment = uiState.payment
+                val panelKind = uiState.paymentPanelKind
 
                 Column(
                     modifier =
@@ -247,9 +307,29 @@ fun OrderStatusScreen(
                             OrderStatusMessageCard(
                                 status = order.status,
                                 countdownText = uiState.countdownText,
-                                showPaymentPlaceholder = uiState.showPaymentPlaceholder,
-                                isPayWithUpiEnabled = uiState.isPayWithUpiEnabled,
+                                showPayButton = uiState.showPayWithUpiButton,
+                                formattedPayAmount = uiState.formattedPayAmount,
+                                isPayEnabled = uiState.isPayWithUpiEnabled,
+                                isPaymentActionInFlight = uiState.isPaymentActionInFlight,
+                                onPayWithUpi = { onUiEvent(OrderStatusUiEvent.PayWithUpi(upiLauncher)) },
                             )
+
+                            if (payment != null && panelKind != null) {
+                                PaymentStatusPanelCard(
+                                    payment = payment,
+                                    panelKind = panelKind,
+                                    isActionInFlight = uiState.isPaymentActionInFlight,
+                                    isTryAgainEnabled = uiState.isTryAgainEnabled,
+                                    onCheckStatus = { onUiEvent(OrderStatusUiEvent.CheckPaymentStatus) },
+                                    onSelfReportCompleted = {
+                                        onUiEvent(OrderStatusUiEvent.SelfReportPaymentCompleted)
+                                    },
+                                    onSimulateVerification = {
+                                        onUiEvent(OrderStatusUiEvent.SimulateBankVerification)
+                                    },
+                                    onTryAgain = { onUiEvent(OrderStatusUiEvent.PayWithUpi(upiLauncher)) },
+                                )
+                            }
 
                             if (uiState.isOtpCardVisible && uiState.pickupOtp != null) {
                                 PickupOtpCard(otp = uiState.pickupOtp)
@@ -260,6 +340,23 @@ fun OrderStatusScreen(
 
                         is OrderProgressDisplay.FailureCard -> {
                             TerminalFailureCard(failure = progressDisplay.failure)
+
+                            if (payment != null && panelKind != null) {
+                                PaymentStatusPanelCard(
+                                    payment = payment,
+                                    panelKind = panelKind,
+                                    isActionInFlight = uiState.isPaymentActionInFlight,
+                                    isTryAgainEnabled = false,
+                                    onCheckStatus = { onUiEvent(OrderStatusUiEvent.CheckPaymentStatus) },
+                                    onSelfReportCompleted = {
+                                        onUiEvent(OrderStatusUiEvent.SelfReportPaymentCompleted)
+                                    },
+                                    onSimulateVerification = {
+                                        onUiEvent(OrderStatusUiEvent.SimulateBankVerification)
+                                    },
+                                    onTryAgain = {},
+                                )
+                            }
                         }
 
                         null -> Unit
@@ -270,7 +367,7 @@ fun OrderStatusScreen(
                     if (uiState.canCancel) {
                         OutlinedButton(
                             onClick = { onUiEvent(OrderStatusUiEvent.CancelRequested) },
-                            enabled = !uiState.isCancelling,
+                            enabled = !uiState.isCancelling && !uiState.isPaymentActionInFlight,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, AppTheme.colors.status.error),
                             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -339,6 +436,13 @@ fun OrderStatusScreen(
             onDismiss = { onUiEvent(OrderStatusUiEvent.CancelDismissed) },
         )
     }
+
+    if (uiState.isNoUpiAppDialogVisible) {
+        NoUpiAppDemoDialog(
+            onConfirmDemoPayment = { onUiEvent(OrderStatusUiEvent.ConfirmDemoUpiPayment) },
+            onDismiss = { onUiEvent(OrderStatusUiEvent.DismissNoUpiAppDialog) },
+        )
+    }
 }
 
 @Composable
@@ -382,8 +486,11 @@ private fun OrderStatusTopBar(
 private fun OrderStatusMessageCard(
     status: OrderStatus,
     countdownText: String?,
-    showPaymentPlaceholder: Boolean,
-    isPayWithUpiEnabled: Boolean,
+    showPayButton: Boolean,
+    formattedPayAmount: String?,
+    isPayEnabled: Boolean,
+    isPaymentActionInFlight: Boolean,
+    onPayWithUpi: () -> Unit,
 ) {
     val statusText = resolveActiveStatusMessage(status = status, countdownText = countdownText)
 
@@ -404,30 +511,269 @@ private fun OrderStatusMessageCard(
                 color = AppTheme.colors.text.primary,
             )
 
-            if (showPaymentPlaceholder) {
-                // Wired to UPI intent + verification flow in Session F2b.
+            if (showPayButton && formattedPayAmount != null) {
                 Button(
-                    onClick = {},
-                    enabled = isPayWithUpiEnabled,
+                    onClick = onPayWithUpi,
+                    enabled = isPayEnabled,
                     shape = RoundedCornerShape(10.dp),
+                    colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = AppTheme.colors.primary,
+                        contentColor = AppTheme.colors.onPrimary,
+                    ),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.buyer_order_pay_with_upi),
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    if (isPaymentActionInFlight) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = AppTheme.colors.onPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(Res.string.buyer_order_pay_opening_upi),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(Res.string.buyer_order_pay_amount_with_upi, formattedPayAmount),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
-
-                Text(
-                    text = stringResource(Res.string.buyer_order_payment_next_step),
-                    style = AppTheme.typography.bodySmall,
-                    color = AppTheme.colors.text.secondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
+}
+
+@Composable
+private fun PaymentStatusPanelCard(
+    payment: PaymentDto,
+    panelKind: PaymentPanelKind,
+    isActionInFlight: Boolean,
+    isTryAgainEnabled: Boolean,
+    onCheckStatus: () -> Unit,
+    onSelfReportCompleted: () -> Unit,
+    onSimulateVerification: () -> Unit,
+    onTryAgain: () -> Unit,
+) {
+    val isWarningTone =
+        panelKind == PaymentPanelKind.LATE_PAYMENT_ATTENTION ||
+            panelKind == PaymentPanelKind.UNKNOWN ||
+            panelKind == PaymentPanelKind.REFUND_PENDING
+    val isErrorTone = panelKind == PaymentPanelKind.PAYMENT_FAILED
+
+    val containerColor =
+        when {
+            isErrorTone -> AppTheme.colors.status.errorContainer
+            isWarningTone -> AppTheme.colors.status.warningContainer
+            else -> AppTheme.colors.surfaceContainer
+        }
+    val borderColor =
+        when {
+            isErrorTone -> AppTheme.colors.status.error.copy(alpha = 0.5f)
+            isWarningTone -> AppTheme.colors.status.warning.copy(alpha = 0.5f)
+            else -> AppTheme.colors.outline.copy(alpha = 0.5f)
+        }
+    val primaryTextColor =
+        when {
+            isErrorTone -> AppTheme.colors.status.error
+            isWarningTone -> AppTheme.colors.status.warning
+            else -> AppTheme.colors.text.primary
+        }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_order_payment_title),
+                    style = AppTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryTextColor,
+                )
+                Text(
+                    text = payment.amount.format(),
+                    style = AppTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryTextColor,
+                )
+            }
+
+            Text(
+                text = stringResource(paymentPanelMessageRes(panelKind)),
+                style = AppTheme.typography.bodyMedium,
+                color = primaryTextColor,
+            )
+
+            when (panelKind) {
+                PaymentPanelKind.CREATED,
+                PaymentPanelKind.PENDING,
+                PaymentPanelKind.UNKNOWN,
+                -> {
+                    OutlinedButton(
+                        onClick = onCheckStatus,
+                        enabled = !isActionInFlight,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.buyer_order_payment_check_status),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+
+                    Button(
+                        onClick = onSelfReportCompleted,
+                        enabled = !isActionInFlight,
+                        shape = RoundedCornerShape(10.dp),
+                        colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primary,
+                            contentColor = AppTheme.colors.onPrimary,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.buyer_order_payment_self_report),
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                PaymentPanelKind.PAYMENT_REPORTED -> {
+                    Button(
+                        onClick = onSimulateVerification,
+                        enabled = !isActionInFlight,
+                        shape = RoundedCornerShape(10.dp),
+                        colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primary,
+                            contentColor = AppTheme.colors.onPrimary,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        if (isActionInFlight) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = AppTheme.colors.onPrimary,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                        }
+                        Text(
+                            text = stringResource(Res.string.buyer_order_payment_demo_verify_button),
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(Res.string.buyer_order_payment_demo_verify_note),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.text.secondary,
+                    )
+                }
+
+                PaymentPanelKind.VERIFICATION_PENDING -> {
+                    OutlinedButton(
+                        onClick = onCheckStatus,
+                        enabled = !isActionInFlight,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.buyer_order_payment_check_status),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                PaymentPanelKind.PAYMENT_FAILED -> {
+                    Button(
+                        onClick = onTryAgain,
+                        enabled = isTryAgainEnabled,
+                        shape = RoundedCornerShape(10.dp),
+                        colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primary,
+                            contentColor = AppTheme.colors.onPrimary,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.buyer_order_payment_try_again),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                PaymentPanelKind.VERIFIED,
+                PaymentPanelKind.REFUND_PENDING,
+                PaymentPanelKind.REFUNDED,
+                PaymentPanelKind.LATE_PAYMENT_ATTENTION,
+                -> Unit
+            }
+
+            Text(
+                text = stringResource(Res.string.buyer_order_payment_mode_label, payment.verificationMode),
+                style = AppTheme.typography.bodySmall,
+                color = if (isErrorTone || isWarningTone) primaryTextColor.copy(alpha = 0.85f) else AppTheme.colors.text.secondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoUpiAppDemoDialog(
+    onConfirmDemoPayment: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.buyer_order_no_upi_title),
+                style = AppTheme.typography.h6,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(Res.string.buyer_order_no_upi_body),
+                style = AppTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmDemoPayment,
+                colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colors.primary,
+                    contentColor = AppTheme.colors.onPrimary,
+                ),
+            ) {
+                Text(text = stringResource(Res.string.buyer_order_no_upi_demo_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.buyer_order_no_upi_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -737,11 +1083,36 @@ private fun failureMessageRes(failure: OrderTerminalFailure): StringResource = w
     OrderTerminalFailure.CANCELLED -> Res.string.buyer_order_failure_cancelled
 }
 
+private fun paymentPanelMessageRes(kind: PaymentPanelKind): StringResource = when (kind) {
+    PaymentPanelKind.LATE_PAYMENT_ATTENTION -> Res.string.buyer_order_payment_late_attention
+    PaymentPanelKind.CREATED,
+    PaymentPanelKind.PENDING,
+    -> Res.string.buyer_order_payment_pending
+
+    PaymentPanelKind.PAYMENT_REPORTED -> Res.string.buyer_order_payment_reported
+    PaymentPanelKind.VERIFICATION_PENDING -> Res.string.buyer_order_payment_verification_pending
+    PaymentPanelKind.VERIFIED -> Res.string.buyer_order_payment_verified
+    PaymentPanelKind.PAYMENT_FAILED -> Res.string.buyer_order_payment_failed
+    PaymentPanelKind.UNKNOWN -> Res.string.buyer_order_payment_unknown
+    PaymentPanelKind.REFUND_PENDING -> Res.string.buyer_order_payment_refund_pending
+    PaymentPanelKind.REFUNDED -> Res.string.buyer_order_payment_refunded
+}
+
 @Composable
 private fun resolveActionMessageText(message: OrderStatusActionMessage): String = when (message) {
     OrderStatusActionMessage.OrderJustChanged -> stringResource(Res.string.buyer_order_status_just_changed)
     OrderStatusActionMessage.NetworkError -> stringResource(Res.string.buyer_cart_error_network)
     is OrderStatusActionMessage.ServerMessage -> message.message
+}
+
+@Composable
+private fun resolvePaymentErrorText(error: PaymentErrorMessage): String = when (error) {
+    PaymentErrorMessage.AttemptInProgress -> stringResource(Res.string.buyer_order_payment_error_in_progress)
+    PaymentErrorMessage.OrderNotPayable -> stringResource(Res.string.buyer_order_payment_error_not_payable)
+    PaymentErrorMessage.NotReported -> stringResource(Res.string.buyer_order_payment_error_not_reported)
+    PaymentErrorMessage.VerificationDisabled -> stringResource(Res.string.buyer_order_payment_error_verification_disabled)
+    PaymentErrorMessage.NetworkError -> stringResource(Res.string.buyer_cart_error_network)
+    is PaymentErrorMessage.ServerMessage -> error.message
 }
 
 @Preview
@@ -755,14 +1126,14 @@ private fun OrderStatusScreenPreview() {
             shopName = "Campus Canteen",
             buyerId = "u-buyer-1",
             buyerName = "Buyer One",
-            status = OrderStatus.READY,
+            status = OrderStatus.APPROVED,
             lines = lines,
             amounts = calculateOrderAmounts(lines),
             createdAtMillis = 1_000L,
             statusSinceMillis = 1_000L,
             serverNowMillis = 10_000L,
             approvalDeadlineMillis = null,
-            paymentDeadlineMillis = null,
+            paymentDeadlineMillis = 310_000L,
             otp = null,
         )
     AppTheme {
@@ -772,7 +1143,20 @@ private fun OrderStatusScreenPreview() {
                 orderId = order.id,
                 isLoading = false,
                 order = order,
-                pickupOtp = "4829",
+                countdownText = "04:55",
+                remainingCountdownMillis = 295_000L,
+                payment =
+                PaymentDto(
+                    id = "pay-1",
+                    orderId = order.id,
+                    amount = order.amounts.customerPays,
+                    status = PaymentStatus.PAYMENT_REPORTED,
+                    verificationMode = "SIMULATED",
+                    upiTransactionRef = "DEMO",
+                    requiresAttention = false,
+                    createdAtMillis = 10_000L,
+                    updatedAtMillis = 10_000L,
+                ),
             ),
             onUiEvent = {},
             onBackToShops = {},
