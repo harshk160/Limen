@@ -6,18 +6,28 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import io.github.harshk160.limen.core.ErrorResponse
 import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.PaymentStatus
+import io.github.harshk160.limen.core.domain.ReportedUpiResult
 import io.github.harshk160.limen.core.domain.UserRole
+import io.github.harshk160.limen.core.dto.CreatePaymentResponse
 import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.PaymentDto
+import io.github.harshk160.limen.core.dto.PaymentInstructionsDto
+import io.github.harshk160.limen.core.dto.ReportPaymentRequest
 import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderLine
 import io.github.harshk160.limen.core.money.calculateOrderAmounts
+import io.github.harshk160.limen.core.payment.buildUpiPayUri
 import io.github.harshk160.limen.data.BackgroundExecutor
 import io.github.harshk160.limen.data.repository.OrderRepository
+import io.github.harshk160.limen.data.repository.RemotePaymentRepository
 import io.github.harshk160.limen.data.source.remote.DEFAULT_ANDROID_SERVER_URL
 import io.github.harshk160.limen.data.source.remote.LimenApiClient
 import io.github.harshk160.limen.data.source.remote.LimenHttpClientFactory
 import io.github.harshk160.limen.data.source.remote.ServerEndpointStore
 import io.github.harshk160.limen.data.source.remote.SessionStore
+import io.github.harshk160.limen.payment.UpiLaunchResult
+import io.github.harshk160.limen.payment.UpiLauncher
 import io.github.harshk160.limen.util.logging.TestCapturingLogger
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -28,6 +38,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +57,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -64,6 +76,25 @@ class OrderStatusViewModelTest {
         managedStores.forEach { it.clear() }
         managedStores.clear()
         Dispatchers.resetMain()
+    }
+
+    private class FakeUpiLauncher(
+        private val scriptedResult: (String) -> UpiLaunchResult,
+    ) : UpiLauncher {
+        val launchedUris = mutableListOf<String>()
+
+        override fun launch(
+            uri: String,
+            onResult: (UpiLaunchResult) -> Unit,
+        ) {
+            launchedUris += uri
+            onResult(scriptedResult(uri))
+        }
+    }
+
+    private fun HttpRequestData.bodyAsUtf8String(): String = when (val content = body) {
+        is OutgoingContent.ByteArrayContent -> content.bytes().decodeToString()
+        else -> error("Unexpected request body type: ${content::class}")
     }
 
     private fun sampleOrder(
@@ -93,6 +124,42 @@ class OrderStatusViewModelTest {
         )
     }
 
+    private fun samplePayment(
+        id: String = "pay-1",
+        orderId: String = "ord-abcdef123456",
+        amount: Money = Money(16_800L),
+        status: PaymentStatus = PaymentStatus.PENDING,
+        upiTransactionRef: String? = null,
+        requiresAttention: Boolean = false,
+    ): PaymentDto = PaymentDto(
+        id = id,
+        orderId = orderId,
+        amount = amount,
+        status = status,
+        verificationMode = "SIMULATED",
+        upiTransactionRef = upiTransactionRef,
+        requiresAttention = requiresAttention,
+        createdAtMillis = 10_000L,
+        updatedAtMillis = 10_000L,
+    )
+
+    private fun sampleCreatePaymentResponse(
+        attemptId: String = "pay-1",
+        orderId: String = "ord-abcdef123456",
+        amount: Money = Money(16_800L),
+    ): CreatePaymentResponse = CreatePaymentResponse(
+        payment = samplePayment(id = attemptId, orderId = orderId, amount = amount, status = PaymentStatus.PENDING),
+        instructions =
+        PaymentInstructionsDto(
+            attemptId = attemptId,
+            orderId = orderId,
+            amount = amount,
+            payeeUpiId = "limen@upi",
+            payeeName = "Limen Campus",
+            transactionNote = "Order 123456",
+        ),
+    )
+
     private data class OrderStatusFixture(
         val viewModel: OrderStatusViewModel,
         val store: ViewModelStore,
@@ -100,22 +167,39 @@ class OrderStatusViewModelTest {
 
     private inline fun TestScope.withFixture(
         orderId: String = "ord-abcdef123456",
+        defaultNoPayment: Boolean = true,
         noinline handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
         block: (OrderStatusFixture) -> Unit,
     ) {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val sessionStore = SessionStore().apply {
-            signIn("buyer-jwt", "u-buyer-1", "Buyer One", setOf(UserRole.BUYER))
+            signIn("buyer-jwt-secret-token", "u-buyer-1", "Buyer One", setOf(UserRole.BUYER))
         }
         val endpointStore = ServerEndpointStore(DEFAULT_ANDROID_SERVER_URL)
         val engine =
             MockEngine.create {
                 this.dispatcher = dispatcher
-                addHandler(handler)
+                addHandler { request ->
+                    if (
+                        defaultNoPayment &&
+                        request.method == HttpMethod.Get &&
+                        request.url.encodedPath == "/orders/$orderId/payment"
+                    ) {
+                        respond(
+                            Json.encodeToString(ErrorResponse("NOT_FOUND", "No payment")),
+                            HttpStatusCode.NotFound,
+                            jsonHeaders,
+                        )
+                    } else {
+                        handler(request)
+                    }
+                }
             }
         val apiClient = LimenApiClient(LimenHttpClientFactory.create(engine), endpointStore, sessionStore)
-        val orderRepository = OrderRepository(apiClient, BackgroundExecutor(dispatcher))
+        val executor = BackgroundExecutor(dispatcher)
+        val orderRepository = OrderRepository(apiClient, executor)
+        val paymentRepository = RemotePaymentRepository(apiClient, executor)
 
         val store = ViewModelStore().also { managedStores += it }
         val factory =
@@ -127,6 +211,7 @@ class OrderStatusViewModelTest {
                 ): T = OrderStatusViewModel(
                     orderId = orderId,
                     orderRepository = orderRepository,
+                    paymentRepository = paymentRepository,
                     monotonicMillis = { testScheduler.currentTime },
                 ) as T
             }
@@ -208,7 +293,6 @@ class OrderStatusViewModelTest {
                 assertFalse(fixture.viewModel.uiState.value.isLoading)
                 assertEquals(expectedDisplay, fixture.viewModel.uiState.value.progressDisplay)
 
-                // Advance well past multiple polling intervals -> zero extra requests
                 advanceTimeBy(OrderStatusViewModel.DEFAULT_POLL_INTERVAL_MILLIS * 5)
                 runCurrent()
                 assertEquals(1, pollCount)
@@ -243,13 +327,11 @@ class OrderStatusViewModelTest {
             assertEquals(OrderStatus.CREATED, fixture.viewModel.uiState.value.order?.status)
             assertFalse(fixture.viewModel.uiState.value.isServerUnreachable)
 
-            // Poll #2 fails -> keeps CREATED order and shows unreachable banner
             advanceTimeBy(OrderStatusViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
             runCurrent()
             assertEquals(OrderStatus.CREATED, fixture.viewModel.uiState.value.order?.status)
             assertTrue(fixture.viewModel.uiState.value.isServerUnreachable)
 
-            // Poll #3 succeeds -> updates order to APPROVED and clears banner
             advanceTimeBy(OrderStatusViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
             runCurrent()
             assertEquals(OrderStatus.APPROVED, fixture.viewModel.uiState.value.order?.status)
@@ -318,14 +400,13 @@ class OrderStatusViewModelTest {
                             sampleOrder(
                                 status = OrderStatus.CREATED,
                                 serverNowMillis = 10_000L,
-                                approvalDeadlineMillis = 12_000L, // 2 seconds left
+                                approvalDeadlineMillis = 12_000L,
                             ),
                         ),
                         HttpStatusCode.OK,
                         jsonHeaders,
                     )
                 } else {
-                    // Fail subsequent polls so local elapsed time keeps ticking past the deadline
                     respond(
                         Json.encodeToString(ErrorResponse("TEMP", "Offline")),
                         HttpStatusCode.ServiceUnavailable,
@@ -338,18 +419,15 @@ class OrderStatusViewModelTest {
             assertEquals("00:02", fixture.viewModel.uiState.value.countdownText)
             assertEquals("#123456", fixture.viewModel.uiState.value.shortOrderNumber)
 
-            // After 1s (before next 2s poll) -> locally ticks to 00:01
             advanceTimeBy(1_000L)
             runCurrent()
             assertEquals(1, pollCount)
             assertEquals("00:01", fixture.viewModel.uiState.value.countdownText)
 
-            // After 2s -> ticks to 00:00
             advanceTimeBy(1_000L)
             runCurrent()
             assertEquals("00:00", fixture.viewModel.uiState.value.countdownText)
 
-            // After 5s -> stays clamped at 00:00
             advanceTimeBy(3_000L)
             runCurrent()
             assertEquals("00:00", fixture.viewModel.uiState.value.countdownText)
@@ -360,7 +438,6 @@ class OrderStatusViewModelTest {
     fun otpShownOnlyWhenReadyWithNonNullOtpAndRedactedFromToStringAndLogs() = runTest {
         val secretOtp = "7391"
 
-        // READY with valid OTP -> visible in UI state, redacted in toString(), never logged
         withFixture(
             handler = {
                 respond(
@@ -380,7 +457,6 @@ class OrderStatusViewModelTest {
             assertTrue(TestCapturingLogger.messages.none { it.contains(secretOtp) })
         }
 
-        // READY with null OTP -> card hidden
         withFixture(
             handler = {
                 respond(
@@ -395,7 +471,6 @@ class OrderStatusViewModelTest {
             assertNull(fixture.viewModel.uiState.value.pickupOtp)
         }
 
-        // Non-READY status (even if an OTP string were somehow present) -> card hidden & stripped
         withFixture(
             handler = {
                 respond(
@@ -447,19 +522,16 @@ class OrderStatusViewModelTest {
             assertEquals(1, getCount)
             assertEquals(0, cancelCount)
 
-            // Requesting cancel opens dialog without calling API
             fixture.viewModel.onUiEvent(OrderStatusUiEvent.CancelRequested)
             assertTrue(fixture.viewModel.uiState.value.isCancelConfirmationVisible)
             runCurrent()
             assertEquals(0, cancelCount)
 
-            // Dismissing closes dialog without calling API
             fixture.viewModel.onUiEvent(OrderStatusUiEvent.CancelDismissed)
             assertFalse(fixture.viewModel.uiState.value.isCancelConfirmationVisible)
             runCurrent()
             assertEquals(0, cancelCount)
 
-            // Confirming calls cancel endpoint, updates to CANCELLED, and stops polling
             fixture.viewModel.onUiEvent(OrderStatusUiEvent.CancelRequested)
             fixture.viewModel.onUiEvent(OrderStatusUiEvent.CancelConfirmed)
             runCurrent()
@@ -547,7 +619,6 @@ class OrderStatusViewModelTest {
             assertTrue(fixture.viewModel.uiState.value.isCancelling)
             assertEquals(1, cancelCount)
 
-            // Second tap while busy sends no second request
             fixture.viewModel.onUiEvent(OrderStatusUiEvent.CancelConfirmed)
             runCurrent()
             assertEquals(1, cancelCount)
@@ -561,7 +632,7 @@ class OrderStatusViewModelTest {
     }
 
     @Test
-    fun paymentPlaceholderShownAndDisabledOnlyInApprovedStatus() = runTest {
+    fun payButtonEnabledOnlyInApprovedStatusWithRemainingTime() = runTest {
         withFixture(
             handler = {
                 respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
@@ -569,14 +640,553 @@ class OrderStatusViewModelTest {
         ) { fixture ->
             runCurrent()
             val state = fixture.viewModel.uiState.value
-            assertTrue(state.showPaymentPlaceholder)
-            assertFalse(state.isPayWithUpiEnabled)
+            assertTrue(state.showPayWithUpiButton)
+            assertTrue(state.isPayWithUpiEnabled)
+            assertEquals("₹168.00", state.formattedPayAmount)
         }
 
+        // Expired payment timer disables the pay button
+        val expiredApproved =
+            OrderStatusUiState(
+                orderId = "ord-1",
+                isLoading = false,
+                order = sampleOrder(status = OrderStatus.APPROVED, serverNowMillis = 310_000L, paymentDeadlineMillis = 310_000L),
+                remainingCountdownMillis = 0L,
+            )
+        assertFalse(expiredApproved.isPayWithUpiEnabled)
+
+        // Non-APPROVED statuses never show or enable the Pay button
         for (status in OrderStatus.entries) {
+            if (status == OrderStatus.APPROVED) continue
             val state = OrderStatusUiState(orderId = "ord-1", isLoading = false, order = sampleOrder(status = status))
-            assertEquals(status == OrderStatus.APPROVED, state.showPaymentPlaceholder)
+            assertFalse(state.showPayWithUpiButton)
             assertFalse(state.isPayWithUpiEnabled)
+        }
+    }
+
+    @Test
+    fun payWithUpiLaunchesExactCoreUriReportsSuccessShowsDemoVerifyAndLogsNoSecrets() = runTest {
+        val rawUpiResponse = "txnId=TXN_SECRET_99&responseCode=00&Status=SUCCESS&txnRef=REF_168"
+        val created = sampleCreatePaymentResponse(attemptId = "pay-101")
+        val expectedUri =
+            buildUpiPayUri(
+                payeeUpiId = created.instructions.payeeUpiId,
+                payeeName = created.instructions.payeeName,
+                amount = created.instructions.amount,
+                note = created.instructions.transactionNote,
+            )
+        var capturedReport: ReportPaymentRequest? = null
+
+        val fakeLauncher =
+            FakeUpiLauncher {
+                UpiLaunchResult.Returned(activityOk = true, response = rawUpiResponse)
+            }
+
+        withFixture(
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/orders/ord-abcdef123456/payments" ->
+                        respond(Json.encodeToString(created), HttpStatusCode.Created, jsonHeaders)
+
+                    HttpMethod.Post to "/payments/pay-101/report" -> {
+                        capturedReport = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String())
+                        respond(
+                            Json.encodeToString(
+                                samplePayment(
+                                    id = "pay-101",
+                                    status = PaymentStatus.PAYMENT_REPORTED,
+                                    upiTransactionRef = capturedReport?.upiTransactionRef,
+                                ),
+                            ),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(fakeLauncher))
+            runCurrent()
+
+            assertEquals(1, fakeLauncher.launchedUris.size)
+            val launchedUri = fakeLauncher.launchedUris.single()
+            assertEquals(expectedUri, launchedUri)
+            assertTrue(launchedUri.contains("pa=limen%40upi"))
+            assertTrue(launchedUri.contains("pn=Limen%20Campus"))
+            assertTrue(launchedUri.contains("am=168.00"))
+            assertTrue(launchedUri.contains("cu=INR"))
+
+            val report = assertNotNull(capturedReport)
+            assertEquals(ReportedUpiResult.SUCCESS, report.result)
+            assertEquals("REF_168", report.upiTransactionRef)
+            assertNull(report.responseNote)
+
+            val state = fixture.viewModel.uiState.value
+            assertFalse(state.isPaymentActionInFlight)
+            assertEquals(PaymentPanelKind.PAYMENT_REPORTED, state.paymentPanelKind)
+            assertTrue(state.showDemoVerifyButton)
+            assertTrue(state.verificationModeLabel.orEmpty().contains("SIMULATED"))
+
+            // Sensitive payload must never appear in captured logs
+            assertTrue(TestCapturingLogger.messages.none { it.contains("upi://pay") })
+            assertTrue(TestCapturingLogger.messages.none { it.contains("TXN_SECRET_99") })
+            assertTrue(TestCapturingLogger.messages.none { it.contains("buyer-jwt-secret-token") })
+        }
+    }
+
+    @Test
+    fun failureReportsFailureAndTryAgainCreatesNewAttempt() = runTest {
+        var createCount = 0
+        val reportResults = mutableListOf<Pair<String, ReportedUpiResult>>()
+        val fakeLauncher =
+            FakeUpiLauncher {
+                if (createCount == 1) {
+                    UpiLaunchResult.Returned(activityOk = true, response = "Status=FAILURE&txnId=FAIL1")
+                } else {
+                    UpiLaunchResult.Returned(activityOk = true, response = "Status=SUCCESS&txnId=OK2")
+                }
+            }
+
+        withFixture(
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/orders/ord-abcdef123456/payments" -> {
+                        createCount += 1
+                        val id = "pay-attempt-$createCount"
+                        respond(Json.encodeToString(sampleCreatePaymentResponse(attemptId = id)), HttpStatusCode.Created, jsonHeaders)
+                    }
+
+                    HttpMethod.Post to "/payments/pay-attempt-1/report" -> {
+                        val req = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String())
+                        reportResults += "pay-attempt-1" to req.result
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-attempt-1", status = PaymentStatus.PAYMENT_FAILED)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    HttpMethod.Post to "/payments/pay-attempt-2/report" -> {
+                        val req = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String())
+                        reportResults += "pay-attempt-2" to req.result
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-attempt-2", status = PaymentStatus.PAYMENT_REPORTED)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+
+            // First attempt fails
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(fakeLauncher))
+            runCurrent()
+            assertEquals(1, createCount)
+            assertEquals(PaymentPanelKind.PAYMENT_FAILED, fixture.viewModel.uiState.value.paymentPanelKind)
+            assertTrue(fixture.viewModel.uiState.value.isTryAgainEnabled)
+
+            // Try again creates a NEW attempt
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(fakeLauncher))
+            runCurrent()
+            assertEquals(2, createCount)
+            assertEquals(
+                listOf(
+                    "pay-attempt-1" to ReportedUpiResult.FAILURE,
+                    "pay-attempt-2" to ReportedUpiResult.SUCCESS,
+                ),
+                reportResults,
+            )
+            assertEquals("pay-attempt-2", fixture.viewModel.uiState.value.payment?.id)
+            assertEquals(PaymentPanelKind.PAYMENT_REPORTED, fixture.viewModel.uiState.value.paymentPanelKind)
+        }
+    }
+
+    @Test
+    fun submittedAndNoResponseMapToUnknownNeverFailed() = runTest {
+        val cases =
+            listOf(
+                UpiLaunchResult.Returned(activityOk = true, response = "Status=SUBMITTED") to ReportedUpiResult.SUBMITTED,
+                UpiLaunchResult.Returned(activityOk = false, response = null) to ReportedUpiResult.NO_RESPONSE,
+            )
+
+        for ((launchResult, expectedReportResult) in cases) {
+            var reported: ReportedUpiResult? = null
+            val fakeLauncher = FakeUpiLauncher { launchResult }
+
+            withFixture(
+                handler = { request ->
+                    when (request.method to request.url.encodedPath) {
+                        HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                            respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                        HttpMethod.Post to "/orders/ord-abcdef123456/payments" ->
+                            respond(Json.encodeToString(sampleCreatePaymentResponse("pay-u1")), HttpStatusCode.Created, jsonHeaders)
+
+                        HttpMethod.Post to "/payments/pay-u1/report" -> {
+                            reported = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String()).result
+                            respond(
+                                Json.encodeToString(samplePayment(id = "pay-u1", status = PaymentStatus.UNKNOWN)),
+                                HttpStatusCode.OK,
+                                jsonHeaders,
+                            )
+                        }
+
+                        else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                    }
+                },
+            ) { fixture ->
+                runCurrent()
+                fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(fakeLauncher))
+                runCurrent()
+
+                assertEquals(expectedReportResult, reported)
+                assertEquals(PaymentPanelKind.UNKNOWN, fixture.viewModel.uiState.value.paymentPanelKind)
+                assertFalse(fixture.viewModel.uiState.value.paymentPanelKind == PaymentPanelKind.PAYMENT_FAILED)
+            }
+        }
+    }
+
+    @Test
+    fun noUpiAppAndNullLauncherShowDialogAndDemoOptionReportsSuccessWithoutLaunching() = runTest {
+        // Case 1: launcher returns NoUpiApp -> dialog -> Cancel leaves PENDING
+        val noAppLauncher = FakeUpiLauncher { UpiLaunchResult.NoUpiApp }
+        withFixture(
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/orders/ord-abcdef123456/payments" ->
+                        respond(Json.encodeToString(sampleCreatePaymentResponse("pay-noapp")), HttpStatusCode.Created, jsonHeaders)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(noAppLauncher))
+            runCurrent()
+
+            assertTrue(fixture.viewModel.uiState.value.isNoUpiAppDialogVisible)
+            assertEquals(PaymentPanelKind.PENDING, fixture.viewModel.uiState.value.paymentPanelKind)
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DismissNoUpiAppDialog)
+            assertFalse(fixture.viewModel.uiState.value.isNoUpiAppDialogVisible)
+            assertEquals(PaymentStatus.PENDING, fixture.viewModel.uiState.value.payment?.status)
+        }
+
+        // Case 2: null launcher -> dialog -> DEMO option reports SUCCESS with ref "DEMO" and launches nothing
+        var capturedDemoReport: ReportPaymentRequest? = null
+        withFixture(
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/orders/ord-abcdef123456/payments" ->
+                        respond(Json.encodeToString(sampleCreatePaymentResponse("pay-demo")), HttpStatusCode.Created, jsonHeaders)
+
+                    HttpMethod.Post to "/payments/pay-demo/report" -> {
+                        capturedDemoReport = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String())
+                        respond(
+                            Json.encodeToString(
+                                samplePayment(
+                                    id = "pay-demo",
+                                    status = PaymentStatus.PAYMENT_REPORTED,
+                                    upiTransactionRef = "DEMO",
+                                ),
+                            ),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(launcher = null))
+            runCurrent()
+
+            assertTrue(fixture.viewModel.uiState.value.isNoUpiAppDialogVisible)
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.ConfirmDemoUpiPayment)
+            runCurrent()
+
+            val report = assertNotNull(capturedDemoReport)
+            assertEquals(ReportedUpiResult.SUCCESS, report.result)
+            assertEquals("DEMO", report.upiTransactionRef)
+            assertNull(report.responseNote)
+            assertFalse(fixture.viewModel.uiState.value.isNoUpiAppDialogVisible)
+            assertEquals(PaymentPanelKind.PAYMENT_REPORTED, fixture.viewModel.uiState.value.paymentPanelKind)
+            assertTrue(fixture.viewModel.uiState.value.showDemoVerifyButton)
+        }
+    }
+
+    @Test
+    fun payDoubleTapGuardSendsOnlyOneCreateRequest() = runTest {
+        val createGate = CompletableDeferred<Unit>()
+        var createCount = 0
+
+        withFixture(
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/orders/ord-abcdef123456/payments" -> {
+                        createCount += 1
+                        createGate.await()
+                        respond(Json.encodeToString(sampleCreatePaymentResponse("pay-once")), HttpStatusCode.Created, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(launcher = null))
+            runCurrent()
+            assertTrue(fixture.viewModel.uiState.value.isPaymentActionInFlight)
+            assertFalse(fixture.viewModel.uiState.value.isPayWithUpiEnabled)
+
+            // Second tap while busy must be ignored
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(launcher = null))
+            runCurrent()
+            assertEquals(1, createCount)
+
+            createGate.complete(Unit)
+            runCurrent()
+            assertEquals(1, createCount)
+            assertFalse(fixture.viewModel.uiState.value.isPaymentActionInFlight)
+        }
+    }
+
+    @Test
+    fun create409InProgressFetchesLatestPaymentAndShowsFriendlyMessage() = runTest {
+        var latestPaymentFetchCount = 0
+        val existingPayment = samplePayment(id = "pay-existing", status = PaymentStatus.UNKNOWN)
+
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" -> {
+                        latestPaymentFetchCount += 1
+                        if (latestPaymentFetchCount == 1) {
+                            respond(
+                                Json.encodeToString(ErrorResponse("NOT_FOUND", "None yet")),
+                                HttpStatusCode.NotFound,
+                                jsonHeaders,
+                            )
+                        } else {
+                            respond(Json.encodeToString(existingPayment), HttpStatusCode.OK, jsonHeaders)
+                        }
+                    }
+
+                    HttpMethod.Post to "/orders/ord-abcdef123456/payments" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("PAYMENT_ATTEMPT_IN_PROGRESS", "In progress")),
+                            HttpStatusCode.Conflict,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            assertEquals(1, latestPaymentFetchCount)
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(launcher = null))
+            runCurrent()
+
+            assertEquals(2, latestPaymentFetchCount)
+            assertEquals(PaymentErrorMessage.AttemptInProgress, fixture.viewModel.uiState.value.paymentError)
+            assertEquals(PaymentPanelKind.UNKNOWN, fixture.viewModel.uiState.value.paymentPanelKind)
+            assertEquals("pay-existing", fixture.viewModel.uiState.value.payment?.id)
+        }
+    }
+
+    @Test
+    fun simulateVerificationMovesOrderToPaymentConfirmedAndHandlesVerificationErrors() = runTest {
+        var verified = false
+        var verifyCount = 0
+
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" -> {
+                        val orderStatus = if (verified) OrderStatus.PAYMENT_CONFIRMED else OrderStatus.APPROVED
+                        respond(Json.encodeToString(sampleOrder(status = orderStatus)), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" -> {
+                        val payStatus = if (verified) PaymentStatus.VERIFIED else PaymentStatus.PAYMENT_REPORTED
+                        respond(Json.encodeToString(samplePayment(id = "pay-v1", status = payStatus)), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    HttpMethod.Post to "/payments/pay-v1/simulate-verification" -> {
+                        verifyCount += 1
+                        verified = true
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-v1", status = PaymentStatus.VERIFIED)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            assertEquals(PaymentPanelKind.PAYMENT_REPORTED, fixture.viewModel.uiState.value.paymentPanelKind)
+            assertTrue(fixture.viewModel.uiState.value.showDemoVerifyButton)
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.SimulateBankVerification)
+            runCurrent()
+
+            assertEquals(1, verifyCount)
+            assertEquals(OrderStatus.PAYMENT_CONFIRMED, fixture.viewModel.uiState.value.order?.status)
+            assertEquals(PaymentPanelKind.VERIFIED, fixture.viewModel.uiState.value.paymentPanelKind)
+            assertFalse(fixture.viewModel.uiState.value.showDemoVerifyButton)
+            assertTrue(fixture.viewModel.uiState.value.verificationModeLabel.orEmpty().contains("SIMULATED"))
+        }
+
+        // Error mapping: 403 VERIFICATION_DISABLED and 409 NOT_REPORTED
+        val errorMappings =
+            listOf(
+                Triple(HttpStatusCode.Forbidden, ErrorResponse("VERIFICATION_DISABLED", "Off"), PaymentErrorMessage.VerificationDisabled),
+                Triple(HttpStatusCode.Conflict, ErrorResponse("NOT_REPORTED", "Not reported"), PaymentErrorMessage.NotReported),
+            )
+        for ((httpStatus, errResp, expected) in errorMappings) {
+            withFixture(
+                defaultNoPayment = false,
+                handler = { request ->
+                    when (request.method to request.url.encodedPath) {
+                        HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                            respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                        HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                            respond(
+                                Json.encodeToString(samplePayment(id = "pay-err", status = PaymentStatus.PAYMENT_REPORTED)),
+                                HttpStatusCode.OK,
+                                jsonHeaders,
+                            )
+
+                        HttpMethod.Post to "/payments/pay-err/simulate-verification" ->
+                            respond(Json.encodeToString(errResp), httpStatus, jsonHeaders)
+
+                        else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                    }
+                },
+            ) { fixture ->
+                runCurrent()
+                fixture.viewModel.onUiEvent(OrderStatusUiEvent.SimulateBankVerification)
+                runCurrent()
+                assertEquals(expected, fixture.viewModel.uiState.value.paymentError)
+                assertFalse(fixture.viewModel.uiState.value.isPaymentActionInFlight)
+            }
+        }
+    }
+
+    @Test
+    fun manualSelfReportFromPendingOrUnknownReportsSuccess() = runTest {
+        var capturedRequest: ReportPaymentRequest? = null
+
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-manual", status = PaymentStatus.UNKNOWN)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+
+                    HttpMethod.Post to "/payments/pay-manual/report" -> {
+                        capturedRequest = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String())
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-manual", status = PaymentStatus.PAYMENT_REPORTED)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            assertEquals(PaymentPanelKind.UNKNOWN, fixture.viewModel.uiState.value.paymentPanelKind)
+
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.SelfReportPaymentCompleted)
+            runCurrent()
+
+            val report = assertNotNull(capturedRequest)
+            assertEquals(ReportedUpiResult.SUCCESS, report.result)
+            assertNull(report.upiTransactionRef)
+            assertNull(report.responseNote)
+            assertEquals(PaymentPanelKind.PAYMENT_REPORTED, fixture.viewModel.uiState.value.paymentPanelKind)
+        }
+    }
+
+    @Test
+    fun latePaymentShowsRequiresAttentionPanelAndAlwaysIncludesSimulatedLabel() = runTest {
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.PAYMENT_TIMED_OUT)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                        respond(
+                            Json.encodeToString(
+                                samplePayment(
+                                    id = "pay-late",
+                                    status = PaymentStatus.PAYMENT_REPORTED,
+                                    requiresAttention = true,
+                                ),
+                            ),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            val state = fixture.viewModel.uiState.value
+            assertEquals(PaymentPanelKind.LATE_PAYMENT_ATTENTION, state.paymentPanelKind)
+            assertFalse(state.showDemoVerifyButton)
+            assertTrue(state.verificationModeLabel.orEmpty().contains("SIMULATED"))
         }
     }
 }

@@ -236,6 +236,7 @@ private val presentationModule = module {
         OrderStatusViewModel(
             orderId = orderId,
             orderRepository = get(),
+            paymentRepository = get(),
         )
     }
 

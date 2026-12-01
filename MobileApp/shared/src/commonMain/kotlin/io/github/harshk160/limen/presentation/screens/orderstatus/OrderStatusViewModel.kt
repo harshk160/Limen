@@ -3,9 +3,17 @@ package io.github.harshk160.limen.presentation.screens.orderstatus
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.PaymentStatus
+import io.github.harshk160.limen.core.domain.ReportedUpiResult
 import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.ReportPaymentRequest
+import io.github.harshk160.limen.core.payment.PaymentRepository
+import io.github.harshk160.limen.core.payment.buildUpiPayUri
 import io.github.harshk160.limen.data.repository.OrderRepository
 import io.github.harshk160.limen.data.source.remote.ApiException
+import io.github.harshk160.limen.payment.UpiLaunchResult
+import io.github.harshk160.limen.payment.UpiLauncher
+import io.github.harshk160.limen.payment.parseUpiResponse
 import io.github.harshk160.limen.presentation.util.OrderCountdown
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +33,7 @@ private fun defaultMonotonicMillisProvider(): () -> Long {
 class OrderStatusViewModel(
     private val orderId: String,
     private val orderRepository: OrderRepository,
+    private val paymentRepository: PaymentRepository,
     private val pollIntervalMillis: Long = DEFAULT_POLL_INTERVAL_MILLIS,
     private val countdownTickMillis: Long = DEFAULT_COUNTDOWN_TICK_MILLIS,
     private val monotonicMillis: () -> Long = defaultMonotonicMillisProvider(),
@@ -34,6 +43,11 @@ class OrderStatusViewModel(
         const val DEFAULT_COUNTDOWN_TICK_MILLIS: Long = 1_000L
         private const val CODE_NOT_FOUND = "NOT_FOUND"
         private const val CODE_INVALID_TRANSITION = "INVALID_TRANSITION"
+        private const val CODE_PAYMENT_ATTEMPT_IN_PROGRESS = "PAYMENT_ATTEMPT_IN_PROGRESS"
+        private const val CODE_ORDER_NOT_PAYABLE = "ORDER_NOT_PAYABLE"
+        private const val CODE_NOT_REPORTED = "NOT_REPORTED"
+        private const val CODE_VERIFICATION_DISABLED = "VERIFICATION_DISABLED"
+        private const val DEMO_TRANSACTION_REF = "DEMO"
     }
 
     private val _uiState = MutableStateFlow(OrderStatusUiState(orderId = orderId))
@@ -42,6 +56,8 @@ class OrderStatusViewModel(
     private var pollingJob: Job? = null
     private var countdownTickerJob: Job? = null
     private var lastPollMonotonicMillis: Long = 0L
+    private var hasLoadedInitialPayment: Boolean = false
+    private var hasFetchedConfirmedPayment: Boolean = false
 
     init {
         startPolling()
@@ -94,14 +110,47 @@ class OrderStatusViewModel(
             OrderStatusUiEvent.DismissActionMessage -> {
                 _uiState.update { it.copy(actionMessage = null) }
             }
+
+            is OrderStatusUiEvent.PayWithUpi -> startUpiPayment(event.launcher)
+
+            OrderStatusUiEvent.DismissNoUpiAppDialog -> {
+                _uiState.update { it.copy(noUpiAppAttemptId = null) }
+            }
+
+            OrderStatusUiEvent.ConfirmDemoUpiPayment -> submitDemoUpiPayment()
+
+            OrderStatusUiEvent.CheckPaymentStatus -> checkPaymentStatus()
+
+            OrderStatusUiEvent.SelfReportPaymentCompleted -> selfReportPaymentCompleted()
+
+            OrderStatusUiEvent.SimulateBankVerification -> simulateBankVerification()
+
+            OrderStatusUiEvent.DismissPaymentError -> {
+                _uiState.update { it.copy(paymentError = null) }
+            }
         }
     }
 
     private suspend fun fetchOrder(): Boolean {
+        val previousStatus = _uiState.value.order?.status
         val result = orderRepository.getBuyerOrder(orderId)
         return result.fold(
             onSuccess = { fetched ->
                 applyOrderSnapshot(fetched)
+                val shouldLoadPayment =
+                    !hasLoadedInitialPayment ||
+                        fetched.status == OrderStatus.APPROVED ||
+                        (fetched.status == OrderStatus.PAYMENT_CONFIRMED && !hasFetchedConfirmedPayment) ||
+                        (previousStatus == OrderStatus.APPROVED && isTerminalOrderStatus(fetched.status))
+
+                if (shouldLoadPayment) {
+                    hasLoadedInitialPayment = true
+                    if (fetched.status == OrderStatus.PAYMENT_CONFIRMED) {
+                        hasFetchedConfirmedPayment = true
+                    }
+                    fetchLatestPayment()
+                }
+
                 val terminal = isTerminalOrderStatus(fetched.status)
                 if (terminal) {
                     stopCountdownTicker()
@@ -120,6 +169,7 @@ class OrderStatusViewModel(
                             isNotFound = true,
                             isServerUnreachable = false,
                             isCancelConfirmationVisible = false,
+                            noUpiAppAttemptId = null,
                         )
                     }
                     false
@@ -136,6 +186,19 @@ class OrderStatusViewModel(
         )
     }
 
+    private suspend fun fetchLatestPayment() {
+        val paymentResult = paymentRepository.latestPayment(orderId)
+        paymentResult.onSuccess { latest ->
+            _uiState.update { state ->
+                if (latest != null) {
+                    state.copy(payment = latest)
+                } else {
+                    state
+                }
+            }
+        }
+    }
+
     private fun applyOrderSnapshot(fetched: OrderDto) {
         lastPollMonotonicMillis = monotonicMillis()
         val visibleOtp =
@@ -146,7 +209,8 @@ class OrderStatusViewModel(
             }
         // Strip OTP from the stored OrderDto so OrderDto.toString() can never expose it.
         val sanitizedOrder = fetched.copy(otp = null)
-        val countdown = OrderCountdown.formatForOrder(sanitizedOrder, localElapsedSincePollMillis = 0L)
+        val remainingMillis = OrderCountdown.remainingMillisForOrder(sanitizedOrder, localElapsedSincePollMillis = 0L)
+        val countdown = remainingMillis?.let(OrderCountdown::formatMmSs)
 
         _uiState.update { state ->
             state.copy(
@@ -154,6 +218,7 @@ class OrderStatusViewModel(
                 order = sanitizedOrder,
                 pickupOtp = visibleOtp,
                 countdownText = countdown,
+                remainingCountdownMillis = remainingMillis,
                 isServerUnreachable = false,
                 isNotFound = false,
                 isCancelConfirmationVisible =
@@ -183,8 +248,14 @@ class OrderStatusViewModel(
                         break
                     }
                     val elapsed = (monotonicMillis() - lastPollMonotonicMillis).coerceAtLeast(0L)
-                    val formatted = OrderCountdown.formatForOrder(order, localElapsedSincePollMillis = elapsed)
-                    _uiState.update { it.copy(countdownText = formatted) }
+                    val remaining = OrderCountdown.remainingMillisForOrder(order, localElapsedSincePollMillis = elapsed)
+                    val formatted = remaining?.let(OrderCountdown::formatMmSs)
+                    _uiState.update {
+                        it.copy(
+                            countdownText = formatted,
+                            remainingCountdownMillis = remaining,
+                        )
+                    }
                 }
             }
     }
@@ -192,6 +263,298 @@ class OrderStatusViewModel(
     private fun stopCountdownTicker() {
         countdownTickerJob?.cancel()
         countdownTickerJob = null
+    }
+
+    private fun startUpiPayment(launcher: UpiLauncher?) {
+        val current = _uiState.value
+        if (current.isPaymentActionInFlight || !current.isPayWithUpiEnabled) return
+
+        _uiState.update {
+            it.copy(
+                isPaymentActionInFlight = true,
+                paymentError = null,
+                noUpiAppAttemptId = null,
+            )
+        }
+
+        viewModelScope.launch {
+            val result = paymentRepository.createPayment(orderId)
+            result.fold(
+                onSuccess = { created ->
+                    _uiState.update { it.copy(payment = created.payment) }
+                    val instructions = created.instructions
+                    val uri =
+                        buildUpiPayUri(
+                            payeeUpiId = instructions.payeeUpiId,
+                            payeeName = instructions.payeeName,
+                            amount = instructions.amount,
+                            note = instructions.transactionNote,
+                        )
+
+                    if (launcher == null) {
+                        _uiState.update {
+                            it.copy(
+                                isPaymentActionInFlight = false,
+                                noUpiAppAttemptId = instructions.attemptId,
+                            )
+                        }
+                    } else {
+                        launcher.launch(uri) { launchResult ->
+                            handleUpiLaunchResult(instructions.attemptId, launchResult)
+                        }
+                    }
+                },
+                onFailure = { throwable ->
+                    handlePaymentError(throwable)
+                },
+            )
+        }
+    }
+
+    private fun handleUpiLaunchResult(
+        attemptId: String,
+        launchResult: UpiLaunchResult,
+    ) {
+        when (launchResult) {
+            UpiLaunchResult.NoUpiApp -> {
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        noUpiAppAttemptId = attemptId,
+                    )
+                }
+            }
+
+            is UpiLaunchResult.Returned -> {
+                val parsed = parseUpiResponse(launchResult.activityOk, launchResult.response)
+                viewModelScope.launch {
+                    submitPaymentReport(
+                        attemptId = attemptId,
+                        request =
+                        ReportPaymentRequest(
+                            result = parsed.result,
+                            upiTransactionRef = parsed.transactionRef,
+                            responseNote = null,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun submitDemoUpiPayment() {
+        val current = _uiState.value
+        if (current.isPaymentActionInFlight) return
+        val attemptId = current.noUpiAppAttemptId ?: current.payment?.id ?: return
+
+        _uiState.update {
+            it.copy(
+                isPaymentActionInFlight = true,
+                noUpiAppAttemptId = null,
+                paymentError = null,
+            )
+        }
+
+        viewModelScope.launch {
+            submitPaymentReport(
+                attemptId = attemptId,
+                request =
+                ReportPaymentRequest(
+                    result = ReportedUpiResult.SUCCESS,
+                    upiTransactionRef = DEMO_TRANSACTION_REF,
+                    responseNote = null,
+                ),
+            )
+        }
+    }
+
+    private fun selfReportPaymentCompleted() {
+        val current = _uiState.value
+        if (current.isPaymentActionInFlight) return
+        val currentPayment = current.payment ?: return
+        if (
+            currentPayment.status != PaymentStatus.PENDING &&
+            currentPayment.status != PaymentStatus.UNKNOWN
+        ) {
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isPaymentActionInFlight = true,
+                paymentError = null,
+            )
+        }
+
+        viewModelScope.launch {
+            submitPaymentReport(
+                attemptId = currentPayment.id,
+                request =
+                ReportPaymentRequest(
+                    result = ReportedUpiResult.SUCCESS,
+                    upiTransactionRef = null,
+                    responseNote = null,
+                ),
+            )
+        }
+    }
+
+    private suspend fun submitPaymentReport(
+        attemptId: String,
+        request: ReportPaymentRequest,
+    ) {
+        val result = paymentRepository.reportPayment(attemptId, request)
+        result.fold(
+            onSuccess = { updatedPayment ->
+                _uiState.update {
+                    it.copy(
+                        payment = updatedPayment,
+                        isPaymentActionInFlight = false,
+                        paymentError = null,
+                    )
+                }
+                if (updatedPayment.requiresAttention) {
+                    val shouldContinue = fetchOrder()
+                    if (!shouldContinue) {
+                        stopPolling()
+                    }
+                }
+            },
+            onFailure = { throwable ->
+                handlePaymentError(throwable)
+            },
+        )
+    }
+
+    private fun checkPaymentStatus() {
+        val current = _uiState.value
+        if (current.isPaymentActionInFlight) return
+
+        _uiState.update {
+            it.copy(
+                isPaymentActionInFlight = true,
+                paymentError = null,
+            )
+        }
+
+        viewModelScope.launch {
+            val shouldContinue = fetchOrder()
+            fetchLatestPayment()
+            if (!shouldContinue) {
+                stopPolling()
+            }
+            _uiState.update { it.copy(isPaymentActionInFlight = false) }
+        }
+    }
+
+    private fun simulateBankVerification() {
+        val current = _uiState.value
+        if (current.isPaymentActionInFlight) return
+        val attemptId = current.payment?.id ?: return
+
+        _uiState.update {
+            it.copy(
+                isPaymentActionInFlight = true,
+                paymentError = null,
+            )
+        }
+
+        viewModelScope.launch {
+            val result = paymentRepository.verifyPayment(attemptId)
+            result.fold(
+                onSuccess = { verifiedPayment ->
+                    _uiState.update {
+                        it.copy(
+                            payment = verifiedPayment,
+                            isPaymentActionInFlight = false,
+                            paymentError = null,
+                        )
+                    }
+                    val shouldContinue = fetchOrder()
+                    if (!shouldContinue) {
+                        stopPolling()
+                    }
+                },
+                onFailure = { throwable ->
+                    handlePaymentError(throwable)
+                },
+            )
+        }
+    }
+
+    private suspend fun handlePaymentError(throwable: Throwable) {
+        val apiError = throwable as? ApiException
+        when {
+            apiError?.code == CODE_PAYMENT_ATTEMPT_IN_PROGRESS -> {
+                fetchLatestPayment()
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        paymentError = PaymentErrorMessage.AttemptInProgress,
+                    )
+                }
+            }
+
+            apiError?.code == CODE_ORDER_NOT_PAYABLE -> {
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        paymentError = PaymentErrorMessage.OrderNotPayable,
+                    )
+                }
+                val shouldContinue = fetchOrder()
+                if (!shouldContinue) {
+                    stopPolling()
+                }
+            }
+
+            apiError?.code == CODE_NOT_REPORTED -> {
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        paymentError = PaymentErrorMessage.NotReported,
+                    )
+                }
+            }
+
+            apiError?.code == CODE_VERIFICATION_DISABLED -> {
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        paymentError = PaymentErrorMessage.VerificationDisabled,
+                    )
+                }
+            }
+
+            apiError != null && (apiError.statusCode == 404 || apiError.code == CODE_NOT_FOUND) -> {
+                stopPolling()
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        isNotFound = true,
+                        isServerUnreachable = false,
+                    )
+                }
+            }
+
+            apiError == null || apiError.code == ApiException.CODE_NETWORK_ERROR -> {
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        paymentError = PaymentErrorMessage.NetworkError,
+                    )
+                }
+            }
+
+            else -> {
+                _uiState.update {
+                    it.copy(
+                        isPaymentActionInFlight = false,
+                        paymentError = PaymentErrorMessage.ServerMessage(apiError.message),
+                    )
+                }
+            }
+        }
     }
 
     private fun cancelOrder() {
