@@ -58,6 +58,8 @@ import io.github.harshk160.limen.presentation.screens.home.HomeViewModel
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingScreen
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingScreenStyle
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewModel
+import io.github.harshk160.limen.presentation.screens.orderstatus.OrderStatusScreen
+import io.github.harshk160.limen.presentation.screens.orderstatus.OrderStatusViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallScreen
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.remotepaywall.RemotePaywallScreen
@@ -489,9 +491,23 @@ private fun BuyerNavigation() {
                     )
                 }
 
-                entry<OrderStatusScreenRoute> {
-                    // Replaced by OrderStatusScreen in Phase 4.
-                    Box(modifier = Modifier.fillMaxSize())
+                entry<OrderStatusScreenRoute> { key ->
+                    val viewModel =
+                        koinViewModel<OrderStatusViewModel>(
+                            parameters = { parametersOf(key.orderId) },
+                        )
+                    OrderStatusScreen(
+                        viewModel = viewModel,
+                        onBackToShops = {
+                            if (backStack.firstOrNull() == ShopListScreenRoute) {
+                                while (backStack.size > 1) {
+                                    backStack.removeLastOrNull()
+                                }
+                            } else {
+                                replaceRoot(ShopListScreenRoute)
+                            }
+                        },
+                    )
                 }
             }
         }
