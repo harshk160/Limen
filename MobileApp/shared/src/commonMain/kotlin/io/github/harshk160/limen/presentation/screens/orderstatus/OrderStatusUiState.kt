@@ -186,9 +186,6 @@ data class OrderStatusUiState(
             return currentPayment.status == PaymentStatus.CREATED || currentPayment.status == PaymentStatus.PENDING
         }
 
-    // Temporary alias kept until OrderStatusScreen is updated in Phase 4.
-    val showPaymentPlaceholder: Boolean
-        get() = showPayWithUpiButton
 
     val isPayWithUpiEnabled: Boolean
         get() = order?.status == OrderStatus.APPROVED && hasPaymentTimeLeft && !isPaymentActionInFlight

@@ -363,8 +363,36 @@
     <string name="buyer_order_failure_payment_timeout">Payment time ran out.</string>
     <string name="buyer_order_failure_cancelled">This order was cancelled.</string>
 
-    <string name="buyer_order_pay_with_upi">Pay with UPI</string>
-    <string name="buyer_order_payment_next_step">Payment opens in the next step.</string>
+    <string name="buyer_order_pay_amount_with_upi">Pay %1$s with UPI</string>
+    <string name="buyer_order_pay_opening_upi">Opening UPI…</string>
+    <string name="buyer_order_payment_title">Payment</string>
+    <string name="buyer_order_payment_mode_label">Verification mode: %1$s (demo)</string>
+
+    <string name="buyer_order_payment_pending">Waiting for your UPI app…</string>
+    <string name="buyer_order_payment_reported">Payment reported by your UPI app. Waiting for verification.</string>
+    <string name="buyer_order_payment_verification_pending">Payment reported. Waiting for verification.</string>
+    <string name="buyer_order_payment_verified">Payment verified (simulated).</string>
+    <string name="buyer_order_payment_failed">Payment failed. If money left your account, check your bank app before trying again.</string>
+    <string name="buyer_order_payment_unknown">We couldn't confirm the result. Check your bank app.</string>
+    <string name="buyer_order_payment_refund_pending">Refund pending.</string>
+    <string name="buyer_order_payment_refunded">Payment refunded.</string>
+    <string name="buyer_order_payment_late_attention">Your payment arrived after the order expired. It will be refunded manually.</string>
+
+    <string name="buyer_order_payment_check_status">Check status</string>
+    <string name="buyer_order_payment_self_report">I completed the payment (self-reported)</string>
+    <string name="buyer_order_payment_try_again">Try again</string>
+    <string name="buyer_order_payment_demo_verify_button">DEMO: simulate bank verification</string>
+    <string name="buyer_order_payment_demo_verify_note">Real bank verification isn't connected in this demo. Tap to simulate it.</string>
+
+    <string name="buyer_order_no_upi_title">No UPI app found</string>
+    <string name="buyer_order_no_upi_body">No UPI app found. Install a UPI app (Google Pay, PhonePe, BHIM…) or use the demo option. No real money moves.</string>
+    <string name="buyer_order_no_upi_cancel">Cancel</string>
+    <string name="buyer_order_no_upi_demo_button">DEMO: simulate a successful UPI payment</string>
+
+    <string name="buyer_order_payment_error_in_progress">A previous attempt may still be processing. Check your bank app before trying again.</string>
+    <string name="buyer_order_payment_error_not_payable">This order can no longer be paid.</string>
+    <string name="buyer_order_payment_error_not_reported">Report the payment first.</string>
+    <string name="buyer_order_payment_error_verification_disabled">Verification is turned off on this server.</string>
 
     <string name="buyer_order_otp_title">Pickup code</string>
     <string name="buyer_order_otp_subtitle">Show this code to the shop.</string>
