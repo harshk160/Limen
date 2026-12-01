@@ -483,7 +483,15 @@ private fun BuyerNavigation() {
                                 replaceRoot(ShopListScreenRoute)
                             }
                         },
+                        onOrderPlaced = { orderId ->
+                            navigateToOrderStatusReplacingCart(backStack, orderId)
+                        },
                     )
+                }
+
+                entry<OrderStatusScreenRoute> {
+                    // Replaced by OrderStatusScreen in Phase 4.
+                    Box(modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -503,4 +511,23 @@ private fun BuyerNavigation() {
             }
         },
     )
+}
+
+/**
+ * Replaces the cart (and any intermediate shop detail entry) so System Back from the order
+ * status screen returns directly to [ShopListScreenRoute].
+ */
+internal fun navigateToOrderStatusReplacingCart(
+    backStack: MutableList<ScreenRoute>,
+    orderId: String,
+) {
+    if (backStack.isEmpty()) {
+        backStack.add(ShopListScreenRoute)
+    } else {
+        backStack[0] = ShopListScreenRoute
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
+    backStack.add(OrderStatusScreenRoute(orderId))
 }
