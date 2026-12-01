@@ -1085,16 +1085,23 @@ private fun failureMessageRes(failure: OrderTerminalFailure): StringResource = w
 
 private fun paymentPanelMessageRes(kind: PaymentPanelKind): StringResource = when (kind) {
     PaymentPanelKind.LATE_PAYMENT_ATTENTION -> Res.string.buyer_order_payment_late_attention
+
     PaymentPanelKind.CREATED,
     PaymentPanelKind.PENDING,
     -> Res.string.buyer_order_payment_pending
 
     PaymentPanelKind.PAYMENT_REPORTED -> Res.string.buyer_order_payment_reported
+
     PaymentPanelKind.VERIFICATION_PENDING -> Res.string.buyer_order_payment_verification_pending
+
     PaymentPanelKind.VERIFIED -> Res.string.buyer_order_payment_verified
+
     PaymentPanelKind.PAYMENT_FAILED -> Res.string.buyer_order_payment_failed
+
     PaymentPanelKind.UNKNOWN -> Res.string.buyer_order_payment_unknown
+
     PaymentPanelKind.REFUND_PENDING -> Res.string.buyer_order_payment_refund_pending
+
     PaymentPanelKind.REFUNDED -> Res.string.buyer_order_payment_refunded
 }
 
