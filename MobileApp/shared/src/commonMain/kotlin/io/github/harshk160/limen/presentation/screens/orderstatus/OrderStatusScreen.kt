@@ -705,13 +705,19 @@ private fun resolveActiveStatusMessage(
         }
 
     OrderStatus.PAYMENT_CONFIRMED -> stringResource(Res.string.buyer_order_msg_payment_confirmed)
+
     OrderStatus.PREPARING -> stringResource(Res.string.buyer_order_msg_preparing)
+
     OrderStatus.READY -> stringResource(Res.string.buyer_order_msg_ready)
+
     OrderStatus.COMPLETED -> stringResource(Res.string.buyer_order_msg_completed)
 
     OrderStatus.REJECTED -> stringResource(Res.string.buyer_order_failure_rejected)
+
     OrderStatus.APPROVAL_TIMED_OUT -> stringResource(Res.string.buyer_order_failure_approval_timeout)
+
     OrderStatus.PAYMENT_TIMED_OUT -> stringResource(Res.string.buyer_order_failure_payment_timeout)
+
     OrderStatus.CANCELLED -> stringResource(Res.string.buyer_order_failure_cancelled)
 }
 
