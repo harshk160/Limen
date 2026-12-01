@@ -69,8 +69,11 @@ fun mapOrderStatusToProgress(status: OrderStatus): OrderProgressDisplay = when (
         )
 
     OrderStatus.REJECTED -> OrderProgressDisplay.FailureCard(OrderTerminalFailure.REJECTED)
+
     OrderStatus.APPROVAL_TIMED_OUT -> OrderProgressDisplay.FailureCard(OrderTerminalFailure.APPROVAL_TIMED_OUT)
+
     OrderStatus.PAYMENT_TIMED_OUT -> OrderProgressDisplay.FailureCard(OrderTerminalFailure.PAYMENT_TIMED_OUT)
+
     OrderStatus.CANCELLED -> OrderProgressDisplay.FailureCard(OrderTerminalFailure.CANCELLED)
 }
 
@@ -131,12 +134,11 @@ data class OrderStatusUiState(
     val isTerminalFailure: Boolean
         get() = progressDisplay is OrderProgressDisplay.FailureCard
 
-    override fun toString(): String =
-        "OrderStatusUiState(orderId=$orderId, isLoading=$isLoading, order=$order, " +
-            "pickupOtp=${if (pickupOtp != null) "<redacted>" else "null"}, " +
-            "countdownText=$countdownText, isServerUnreachable=$isServerUnreachable, " +
-            "isNotFound=$isNotFound, isCancelConfirmationVisible=$isCancelConfirmationVisible, " +
-            "isCancelling=$isCancelling, actionMessage=$actionMessage)"
+    override fun toString(): String = "OrderStatusUiState(orderId=$orderId, isLoading=$isLoading, order=$order, " +
+        "pickupOtp=${if (pickupOtp != null) "<redacted>" else "null"}, " +
+        "countdownText=$countdownText, isServerUnreachable=$isServerUnreachable, " +
+        "isNotFound=$isNotFound, isCancelConfirmationVisible=$isCancelConfirmationVisible, " +
+        "isCancelling=$isCancelling, actionMessage=$actionMessage)"
 }
 
 sealed interface OrderStatusUiEvent {
