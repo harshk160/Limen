@@ -334,4 +334,47 @@
     <string name="buyer_cart_error_shop_not_found">This shop is no longer available.</string>
     <string name="buyer_cart_error_network">Can't reach the server. Check your connection and try again.</string>
 
+    <!-- Buyer Order Status screen (Android buyer app) -->
+    <string name="buyer_order_status_title">Order status</string>
+    <string name="buyer_order_status_loading">Loading order…</string>
+    <string name="buyer_order_status_not_found">We couldn't find this order.</string>
+    <string name="buyer_order_status_back_to_shops">Back to shops</string>
+    <string name="buyer_order_status_unreachable">Can't reach the server — retrying…</string>
+    <string name="buyer_order_status_just_changed">This order just changed. Refreshing…</string>
+
+    <string name="buyer_order_step_placed">Order placed</string>
+    <string name="buyer_order_step_approved">Shop approved</string>
+    <string name="buyer_order_step_paid">Paid</string>
+    <string name="buyer_order_step_preparing">Preparing</string>
+    <string name="buyer_order_step_ready">Ready for pickup</string>
+    <string name="buyer_order_step_picked_up">Picked up</string>
+
+    <string name="buyer_order_msg_created">Waiting for the shop to approve — %1$s</string>
+    <string name="buyer_order_msg_created_no_timer">Waiting for the shop to approve</string>
+    <string name="buyer_order_msg_approved">Approved! Pay within %1$s</string>
+    <string name="buyer_order_msg_approved_no_timer">Approved! Ready for payment.</string>
+    <string name="buyer_order_msg_payment_confirmed">Payment confirmed. The shop will start preparing soon.</string>
+    <string name="buyer_order_msg_preparing">The shop is preparing your order.</string>
+    <string name="buyer_order_msg_ready">Your order is ready for pickup!</string>
+    <string name="buyer_order_msg_completed">Picked up. Enjoy your meal!</string>
+
+    <string name="buyer_order_failure_rejected">The shop couldn't accept your order.</string>
+    <string name="buyer_order_failure_approval_timeout">The shop didn't respond in time.</string>
+    <string name="buyer_order_failure_payment_timeout">Payment time ran out.</string>
+    <string name="buyer_order_failure_cancelled">This order was cancelled.</string>
+
+    <string name="buyer_order_pay_with_upi">Pay with UPI</string>
+    <string name="buyer_order_payment_next_step">Payment opens in the next step.</string>
+
+    <string name="buyer_order_otp_title">Pickup code</string>
+    <string name="buyer_order_otp_subtitle">Show this code to the shop.</string>
+
+    <string name="buyer_order_summary_title">Order summary</string>
+    <string name="buyer_order_line_qty">%1$s × %2$d</string>
+
+    <string name="buyer_order_cancel_button">Cancel order</string>
+    <string name="buyer_order_cancelling">Cancelling…</string>
+    <string name="buyer_order_cancel_dialog_title">Cancel this order?</string>
+    <string name="buyer_order_cancel_dialog_confirm">Confirm</string>
+
 </resources>
