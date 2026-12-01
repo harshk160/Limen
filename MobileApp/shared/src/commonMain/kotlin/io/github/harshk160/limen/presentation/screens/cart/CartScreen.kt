@@ -1,5 +1,6 @@
 package io.github.harshk160.limen.presentation.screens.cart
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,15 +21,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,14 +45,20 @@ import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_back
 import io.github.harshk160.limen.generated.resources.buyer_cart_back_to_shops
 import io.github.harshk160.limen.generated.resources.buyer_cart_empty
+import io.github.harshk160.limen.generated.resources.buyer_cart_error_invalid_item
+import io.github.harshk160.limen.generated.resources.buyer_cart_error_invalid_quantity
+import io.github.harshk160.limen.generated.resources.buyer_cart_error_network
+import io.github.harshk160.limen.generated.resources.buyer_cart_error_shop_not_accepting
+import io.github.harshk160.limen.generated.resources.buyer_cart_error_shop_not_found
 import io.github.harshk160.limen.generated.resources.buyer_cart_final_amount_note
-import io.github.harshk160.limen.generated.resources.buyer_cart_ordering_next_step
 import io.github.harshk160.limen.generated.resources.buyer_cart_place_order
+import io.github.harshk160.limen.generated.resources.buyer_cart_placing_order
 import io.github.harshk160.limen.generated.resources.buyer_cart_platform_fee
 import io.github.harshk160.limen.generated.resources.buyer_cart_remove
 import io.github.harshk160.limen.generated.resources.buyer_cart_subtotal
 import io.github.harshk160.limen.generated.resources.buyer_cart_title
 import io.github.harshk160.limen.generated.resources.buyer_cart_total
+import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
 import io.github.harshk160.limen.presentation.screens.shopdetail.QuantityStepper
 import org.jetbrains.compose.resources.stringResource
 
@@ -58,9 +67,18 @@ fun CartScreen(
     viewModel: CartViewModel,
     onBack: () -> Unit,
     onBrowseShops: () -> Unit,
+    onOrderPlaced: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.placedOrderId) {
+        val orderId = uiState.placedOrderId
+        if (orderId != null) {
+            viewModel.onOrderPlacedHandled()
+            onOrderPlaced(orderId)
+        }
+    }
 
     CartScreen(
         uiState = uiState,
@@ -94,7 +112,10 @@ fun CartScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onBack) {
+                TextButton(
+                    onClick = onBack,
+                    enabled = !uiState.isPlacingOrder,
+                ) {
                     Text(text = stringResource(Res.string.buyer_back))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -108,6 +129,35 @@ fun CartScreen(
         }
 
         Divider()
+
+        AnimatedVisibility(visible = uiState.placeOrderError != null) {
+            uiState.placeOrderError?.let { error ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.status.errorContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = resolvePlaceOrderErrorText(error),
+                            style = AppTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = AppTheme.colors.status.error,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        TextButton(onClick = { onUiEvent(CartUiEvent.DismissError) }) {
+                            Text(
+                                text = stringResource(Res.string.shop_dashboard_dismiss),
+                                color = AppTheme.colors.status.error,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         val amounts = uiState.amounts
         if (uiState.isEmpty || amounts == null) {
@@ -156,6 +206,7 @@ fun CartScreen(
                 items(uiState.lines, key = { it.menuItemId }) { line ->
                     CartLineRow(
                         line = line,
+                        controlsEnabled = !uiState.isPlacingOrder,
                         onIncrement = { onUiEvent(CartUiEvent.Increment(line.menuItemId)) },
                         onDecrement = { onUiEvent(CartUiEvent.Decrement(line.menuItemId)) },
                         onRemove = { onUiEvent(CartUiEvent.RemoveLine(line.menuItemId)) },
@@ -165,7 +216,12 @@ fun CartScreen(
 
             Divider()
 
-            CartSummaryFooter(amounts = amounts)
+            CartSummaryFooter(
+                amounts = amounts,
+                isPlacingOrder = uiState.isPlacingOrder,
+                isPlaceOrderEnabled = uiState.isPlaceOrderEnabled,
+                onPlaceOrder = { onUiEvent(CartUiEvent.PlaceOrder) },
+            )
         }
     }
 }
@@ -173,6 +229,7 @@ fun CartScreen(
 @Composable
 private fun CartLineRow(
     line: CartLine,
+    controlsEnabled: Boolean,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     onRemove: () -> Unit,
@@ -226,11 +283,14 @@ private fun CartLineRow(
             ) {
                 QuantityStepper(
                     quantity = line.quantity,
-                    enabled = true,
+                    enabled = controlsEnabled,
                     onDecrement = onDecrement,
                     onIncrement = onIncrement,
                 )
-                TextButton(onClick = onRemove) {
+                TextButton(
+                    onClick = onRemove,
+                    enabled = controlsEnabled,
+                ) {
                     Text(
                         text = stringResource(Res.string.buyer_cart_remove),
                         color = AppTheme.colors.status.error,
@@ -242,7 +302,12 @@ private fun CartLineRow(
 }
 
 @Composable
-private fun CartSummaryFooter(amounts: OrderAmounts) {
+private fun CartSummaryFooter(
+    amounts: OrderAmounts,
+    isPlacingOrder: Boolean,
+    isPlaceOrderEnabled: Boolean,
+    onPlaceOrder: () -> Unit,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = AppTheme.colors.surfaceContainer,
@@ -276,26 +341,35 @@ private fun CartSummaryFooter(amounts: OrderAmounts) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Wired to POST /orders in Session F2.
             Button(
-                onClick = {},
-                enabled = false,
+                onClick = onPlaceOrder,
+                enabled = isPlaceOrderEnabled,
                 shape = RoundedCornerShape(10.dp),
+                colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colors.primary,
+                    contentColor = AppTheme.colors.onPrimary,
+                ),
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
-                Text(
-                    text = stringResource(Res.string.buyer_cart_place_order),
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (isPlacingOrder) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = AppTheme.colors.onPrimary,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(Res.string.buyer_cart_placing_order),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(Res.string.buyer_cart_place_order),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
-
-            Text(
-                text = stringResource(Res.string.buyer_cart_ordering_next_step),
-                style = AppTheme.typography.bodySmall,
-                color = AppTheme.colors.text.secondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }
@@ -324,6 +398,16 @@ private fun AmountRow(
             color = AppTheme.colors.text.primary,
         )
     }
+}
+
+@Composable
+private fun resolvePlaceOrderErrorText(error: PlaceOrderError): String = when (error) {
+    PlaceOrderError.ShopNotAccepting -> stringResource(Res.string.buyer_cart_error_shop_not_accepting)
+    PlaceOrderError.InvalidItem -> stringResource(Res.string.buyer_cart_error_invalid_item)
+    PlaceOrderError.InvalidQuantity -> stringResource(Res.string.buyer_cart_error_invalid_quantity)
+    PlaceOrderError.ShopNotFound -> stringResource(Res.string.buyer_cart_error_shop_not_found)
+    PlaceOrderError.Network -> stringResource(Res.string.buyer_cart_error_network)
+    is PlaceOrderError.ServerMessage -> error.message
 }
 
 @Preview

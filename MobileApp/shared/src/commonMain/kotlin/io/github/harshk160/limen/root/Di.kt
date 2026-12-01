@@ -227,6 +227,7 @@ private val presentationModule = module {
     viewModel {
         CartViewModel(
             cartStore = get(),
+            orderRepository = get(),
         )
     }
 

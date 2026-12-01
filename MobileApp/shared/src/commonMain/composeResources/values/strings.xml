@@ -327,6 +327,11 @@
     <string name="buyer_cart_total">Total</string>
     <string name="buyer_cart_final_amount_note">Final amount is confirmed when you place the order.</string>
     <string name="buyer_cart_place_order">Place order</string>
-    <string name="buyer_cart_ordering_next_step">Ordering opens in the next step.</string>
+    <string name="buyer_cart_placing_order">Placing order…</string>
+    <string name="buyer_cart_error_shop_not_accepting">This shop isn't accepting orders right now.</string>
+    <string name="buyer_cart_error_invalid_item">An item in your cart is no longer available. Please review your cart.</string>
+    <string name="buyer_cart_error_invalid_quantity">Please check the quantities in your cart.</string>
+    <string name="buyer_cart_error_shop_not_found">This shop is no longer available.</string>
+    <string name="buyer_cart_error_network">Can't reach the server. Check your connection and try again.</string>
 
 </resources>
