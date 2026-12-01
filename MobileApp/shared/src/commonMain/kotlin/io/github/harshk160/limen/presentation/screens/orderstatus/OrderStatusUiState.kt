@@ -1,7 +1,10 @@
 package io.github.harshk160.limen.presentation.screens.orderstatus
 
 import io.github.harshk160.limen.core.domain.OrderStatus
+import io.github.harshk160.limen.core.domain.PaymentStatus
 import io.github.harshk160.limen.core.dto.OrderDto
+import io.github.harshk160.limen.core.dto.PaymentDto
+import io.github.harshk160.limen.payment.UpiLauncher
 import io.github.harshk160.limen.presentation.util.OrderCountdown
 
 enum class OrderProgressStep {
@@ -29,6 +32,19 @@ sealed interface OrderProgressDisplay {
     data class FailureCard(
         val failure: OrderTerminalFailure,
     ) : OrderProgressDisplay
+}
+
+enum class PaymentPanelKind {
+    LATE_PAYMENT_ATTENTION,
+    CREATED,
+    PENDING,
+    PAYMENT_REPORTED,
+    VERIFICATION_PENDING,
+    VERIFIED,
+    PAYMENT_FAILED,
+    UNKNOWN,
+    REFUND_PENDING,
+    REFUNDED,
 }
 
 fun mapOrderStatusToProgress(status: OrderStatus): OrderProgressDisplay = when (status) {
@@ -93,10 +109,35 @@ fun isTerminalOrderStatus(status: OrderStatus): Boolean = when (status) {
     -> false
 }
 
+fun mapPaymentToPanelKind(payment: PaymentDto): PaymentPanelKind = if (payment.requiresAttention) {
+    PaymentPanelKind.LATE_PAYMENT_ATTENTION
+} else {
+    when (payment.status) {
+        PaymentStatus.CREATED -> PaymentPanelKind.CREATED
+        PaymentStatus.PENDING -> PaymentPanelKind.PENDING
+        PaymentStatus.PAYMENT_REPORTED -> PaymentPanelKind.PAYMENT_REPORTED
+        PaymentStatus.VERIFICATION_PENDING -> PaymentPanelKind.VERIFICATION_PENDING
+        PaymentStatus.VERIFIED -> PaymentPanelKind.VERIFIED
+        PaymentStatus.PAYMENT_FAILED -> PaymentPanelKind.PAYMENT_FAILED
+        PaymentStatus.UNKNOWN -> PaymentPanelKind.UNKNOWN
+        PaymentStatus.REFUND_PENDING -> PaymentPanelKind.REFUND_PENDING
+        PaymentStatus.REFUNDED -> PaymentPanelKind.REFUNDED
+    }
+}
+
 sealed interface OrderStatusActionMessage {
     data object OrderJustChanged : OrderStatusActionMessage
     data object NetworkError : OrderStatusActionMessage
     data class ServerMessage(val message: String) : OrderStatusActionMessage
+}
+
+sealed interface PaymentErrorMessage {
+    data object AttemptInProgress : PaymentErrorMessage
+    data object OrderNotPayable : PaymentErrorMessage
+    data object NotReported : PaymentErrorMessage
+    data object VerificationDisabled : PaymentErrorMessage
+    data object NetworkError : PaymentErrorMessage
+    data class ServerMessage(val message: String) : PaymentErrorMessage
 }
 
 data class OrderStatusUiState(
@@ -105,6 +146,11 @@ data class OrderStatusUiState(
     val order: OrderDto? = null,
     val pickupOtp: String? = null,
     val countdownText: String? = null,
+    val remainingCountdownMillis: Long? = null,
+    val payment: PaymentDto? = null,
+    val isPaymentActionInFlight: Boolean = false,
+    val noUpiAppAttemptId: String? = null,
+    val paymentError: PaymentErrorMessage? = null,
     val isServerUnreachable: Boolean = false,
     val isNotFound: Boolean = false,
     val isCancelConfirmationVisible: Boolean = false,
@@ -122,11 +168,52 @@ data class OrderStatusUiState(
             !isNotFound &&
                 (order?.status == OrderStatus.CREATED || order?.status == OrderStatus.APPROVED)
 
+    val hasPaymentTimeLeft: Boolean
+        get() {
+            val currentOrder = order ?: return false
+            if (currentOrder.status != OrderStatus.APPROVED) return false
+            val remaining =
+                remainingCountdownMillis
+                    ?: OrderCountdown.remainingMillisForOrder(currentOrder, localElapsedSincePollMillis = 0L)
+            return (remaining ?: 0L) > 0L
+        }
+
+    val showPayWithUpiButton: Boolean
+        get() {
+            if (order?.status != OrderStatus.APPROVED) return false
+            val currentPayment = payment ?: return true
+            if (currentPayment.requiresAttention) return false
+            return currentPayment.status == PaymentStatus.CREATED || currentPayment.status == PaymentStatus.PENDING
+        }
+
+    // Temporary alias kept until OrderStatusScreen is updated in Phase 4.
     val showPaymentPlaceholder: Boolean
-        get() = order?.status == OrderStatus.APPROVED
+        get() = showPayWithUpiButton
 
     val isPayWithUpiEnabled: Boolean
-        get() = false
+        get() = order?.status == OrderStatus.APPROVED && hasPaymentTimeLeft && !isPaymentActionInFlight
+
+    val formattedPayAmount: String?
+        get() = order?.amounts?.customerPays?.format()
+
+    val paymentPanelKind: PaymentPanelKind?
+        get() = payment?.let(::mapPaymentToPanelKind)
+
+    val showDemoVerifyButton: Boolean
+        get() = paymentPanelKind == PaymentPanelKind.PAYMENT_REPORTED
+
+    val isTryAgainEnabled: Boolean
+        get() =
+            paymentPanelKind == PaymentPanelKind.PAYMENT_FAILED &&
+                order?.status == OrderStatus.APPROVED &&
+                hasPaymentTimeLeft &&
+                !isPaymentActionInFlight
+
+    val verificationModeLabel: String?
+        get() = payment?.let { "Verification mode: ${it.verificationMode} (demo)" }
+
+    val isNoUpiAppDialogVisible: Boolean
+        get() = noUpiAppAttemptId != null
 
     val isOtpCardVisible: Boolean
         get() = order?.status == OrderStatus.READY && !pickupOtp.isNullOrBlank()
@@ -136,8 +223,11 @@ data class OrderStatusUiState(
 
     override fun toString(): String = "OrderStatusUiState(orderId=$orderId, isLoading=$isLoading, order=$order, " +
         "pickupOtp=${if (pickupOtp != null) "<redacted>" else "null"}, " +
-        "countdownText=$countdownText, isServerUnreachable=$isServerUnreachable, " +
-        "isNotFound=$isNotFound, isCancelConfirmationVisible=$isCancelConfirmationVisible, " +
+        "countdownText=$countdownText, remainingCountdownMillis=$remainingCountdownMillis, " +
+        "payment=$payment, isPaymentActionInFlight=$isPaymentActionInFlight, " +
+        "noUpiAppAttemptId=$noUpiAppAttemptId, paymentError=$paymentError, " +
+        "isServerUnreachable=$isServerUnreachable, isNotFound=$isNotFound, " +
+        "isCancelConfirmationVisible=$isCancelConfirmationVisible, " +
         "isCancelling=$isCancelling, actionMessage=$actionMessage)"
 }
 
@@ -146,4 +236,11 @@ sealed interface OrderStatusUiEvent {
     data object CancelDismissed : OrderStatusUiEvent
     data object CancelConfirmed : OrderStatusUiEvent
     data object DismissActionMessage : OrderStatusUiEvent
+    data class PayWithUpi(val launcher: UpiLauncher?) : OrderStatusUiEvent
+    data object DismissNoUpiAppDialog : OrderStatusUiEvent
+    data object ConfirmDemoUpiPayment : OrderStatusUiEvent
+    data object CheckPaymentStatus : OrderStatusUiEvent
+    data object SelfReportPaymentCompleted : OrderStatusUiEvent
+    data object SimulateBankVerification : OrderStatusUiEvent
+    data object DismissPaymentError : OrderStatusUiEvent
 }
