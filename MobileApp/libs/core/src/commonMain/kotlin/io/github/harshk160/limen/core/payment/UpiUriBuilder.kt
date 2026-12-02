@@ -14,19 +14,22 @@ fun buildUpiPayUri(
     val rupees = amount.paise / PAISE_PER_RUPEE
     val remPaise = (amount.paise % PAISE_PER_RUPEE).toString().padStart(2, '0')
     val formattedAmount = "$rupees.$remPaise"
-    return "upi://pay?pa=${percentEncodeUtf8(payeeUpiId)}" +
+    return "upi://pay?pa=${percentEncodeUtf8(payeeUpiId, allowAtSign = true)}" +
         "&pn=${percentEncodeUtf8(payeeName)}" +
         "&am=$formattedAmount" +
         "&cu=INR" +
         "&tn=${percentEncodeUtf8(note)}"
 }
 
-private fun percentEncodeUtf8(value: String): String {
+private fun percentEncodeUtf8(
+    value: String,
+    allowAtSign: Boolean = false,
+): String {
     val bytes = value.encodeToByteArray()
     val out = StringBuilder(bytes.size)
     for (b in bytes) {
         val unsigned = b.toInt() and 0xFF
-        if (isUnreservedByte(unsigned)) {
+        if (isUnreservedByte(unsigned) || (allowAtSign && unsigned == '@'.code)) {
             out.append(unsigned.toChar())
         } else {
             out.append('%')
