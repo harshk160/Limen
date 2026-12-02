@@ -412,4 +412,34 @@
     <string name="buyer_order_did_not_pay_dialog_title">Did any money leave your account?</string>
     <string name="buyer_order_did_not_pay_dialog_body">Only continue if you are sure no money was debited. Check your bank or UPI app first.</string>
 
+
+    <!-- Buyer My Orders & Re-order (Session F3) -->
+    <string name="buyer_shop_list_my_orders">My orders</string>
+    <string name="buyer_my_orders_title">My orders</string>
+    <string name="buyer_my_orders_loading">Loading orders…</string>
+    <string name="buyer_my_orders_empty">You haven't placed any orders yet.</string>
+    <string name="buyer_my_orders_section_active">Active</string>
+    <string name="buyer_my_orders_section_completed">Completed</string>
+    <string name="buyer_my_orders_section_timed_out">Timed out / not completed</string>
+    <string name="buyer_my_orders_status_created">Waiting for the shop</string>
+    <string name="buyer_my_orders_status_approved">Pay now</string>
+    <string name="buyer_my_orders_status_payment_confirmed">Paid</string>
+    <string name="buyer_my_orders_status_preparing">Preparing</string>
+    <string name="buyer_my_orders_status_ready">Ready for pickup</string>
+    <string name="buyer_my_orders_status_completed">Picked up</string>
+    <string name="buyer_my_orders_status_approval_timed_out">The shop didn't respond in time</string>
+    <string name="buyer_my_orders_status_payment_timed_out">Payment time ran out</string>
+    <string name="buyer_my_orders_status_rejected">Rejected</string>
+    <string name="buyer_my_orders_status_cancelled">Cancelled</string>
+    <string name="buyer_my_orders_order_again">Order again</string>
+    <string name="buyer_my_orders_loading_reorder">Checking menu…</string>
+    <string name="buyer_my_orders_reorder_not_accepting">This shop isn't accepting orders right now.</string>
+    <string name="buyer_my_orders_reorder_nothing_available">None of the items from this order are currently available.</string>
+    <string name="buyer_my_orders_replace_cart_title">Replace your current cart?</string>
+    <string name="buyer_my_orders_replace_cart_body">Your cart already has items. Replace them with this order?</string>
+    <string name="buyer_my_orders_replace_cart_confirm">Replace</string>
+    <string name="buyer_my_orders_replace_cart_keep">Keep</string>
+    <string name="buyer_cart_reorder_prices_changed">Some prices have changed since your last order.</string>
+    <string name="buyer_cart_reorder_items_skipped">Unavailable items were left out: %1$s.</string>
+
 </resources>

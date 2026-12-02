@@ -55,6 +55,8 @@ import io.github.harshk160.limen.presentation.screens.generationresult.Generatio
 import io.github.harshk160.limen.presentation.screens.helpandsupport.HelpAndSupportScreen
 import io.github.harshk160.limen.presentation.screens.home.HomeScreen
 import io.github.harshk160.limen.presentation.screens.home.HomeViewModel
+import io.github.harshk160.limen.presentation.screens.myorders.MyOrdersScreen
+import io.github.harshk160.limen.presentation.screens.myorders.MyOrdersViewModel
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingScreen
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingScreenStyle
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewModel
@@ -443,6 +445,11 @@ private fun BuyerNavigation() {
                     ShopListScreen(
                         viewModel = viewModel,
                         onShopClick = { shopId -> backStack.add(ShopDetailScreenRoute(shopId)) },
+                        onMyOrdersClick = {
+                            if (backStack.lastOrNull() != MyOrdersScreenRoute) {
+                                backStack.add(MyOrdersScreenRoute)
+                            }
+                        },
                         onLoggedOut = { replaceRoot(BuyerLoginScreenRoute()) },
                     )
                 }
@@ -505,6 +512,31 @@ private fun BuyerNavigation() {
                                 }
                             } else {
                                 replaceRoot(ShopListScreenRoute)
+                            }
+                        },
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                    )
+                }
+
+                entry<MyOrdersScreenRoute> {
+                    val viewModel = koinViewModel<MyOrdersViewModel>()
+                    MyOrdersScreen(
+                        viewModel = viewModel,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onOrderClick = { orderId ->
+                            backStack.add(OrderStatusScreenRoute(orderId))
+                        },
+                        onNavigateToCart = {
+                            if (backStack.lastOrNull() != CartScreenRoute) {
+                                backStack.add(CartScreenRoute)
                             }
                         },
                     )

@@ -88,4 +88,8 @@ data object CartScreenRoute : ScreenRoute
 @Serializable
 @SerialName("OrderStatus")
 data class OrderStatusScreenRoute(val orderId: String) : ScreenRoute
+
+@Serializable
+@SerialName("MyOrders")
+data object MyOrdersScreenRoute : ScreenRoute
 // Add new routes below — generate_screen.sh inserts here.

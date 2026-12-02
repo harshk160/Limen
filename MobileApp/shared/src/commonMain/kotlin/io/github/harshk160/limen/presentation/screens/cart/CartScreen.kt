@@ -39,6 +39,7 @@ import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderAmounts
 import io.github.harshk160.limen.data.cart.Cart
 import io.github.harshk160.limen.data.cart.CartLine
+import io.github.harshk160.limen.data.cart.CartReorderNotice
 import io.github.harshk160.limen.designsystem.components.Divider
 import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
@@ -55,6 +56,8 @@ import io.github.harshk160.limen.generated.resources.buyer_cart_place_order
 import io.github.harshk160.limen.generated.resources.buyer_cart_placing_order
 import io.github.harshk160.limen.generated.resources.buyer_cart_platform_fee
 import io.github.harshk160.limen.generated.resources.buyer_cart_remove
+import io.github.harshk160.limen.generated.resources.buyer_cart_reorder_items_skipped
+import io.github.harshk160.limen.generated.resources.buyer_cart_reorder_prices_changed
 import io.github.harshk160.limen.generated.resources.buyer_cart_subtotal
 import io.github.harshk160.limen.generated.resources.buyer_cart_title
 import io.github.harshk160.limen.generated.resources.buyer_cart_total
@@ -203,6 +206,12 @@ fun CartScreen(
                     )
                 }
 
+                uiState.reorderNotice?.let { notice ->
+                    item(key = "reorder_notice") {
+                        CartReorderNoticeCard(notice = notice)
+                    }
+                }
+
                 items(uiState.lines, key = { it.menuItemId }) { line ->
                     CartLineRow(
                         line = line,
@@ -222,6 +231,42 @@ fun CartScreen(
                 isPlaceOrderEnabled = uiState.isPlaceOrderEnabled,
                 onPlaceOrder = { onUiEvent(CartUiEvent.PlaceOrder) },
             )
+        }
+    }
+}
+
+@Composable
+private fun CartReorderNoticeCard(notice: CartReorderNotice) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = AppTheme.colors.status.warningContainer,
+        border = BorderStroke(1.dp, AppTheme.colors.status.warning.copy(alpha = 0.45f)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (notice.pricesChanged) {
+                Text(
+                    text = stringResource(Res.string.buyer_cart_reorder_prices_changed),
+                    style = AppTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = AppTheme.colors.status.warning,
+                )
+            }
+            if (notice.skippedItemNames.isNotEmpty()) {
+                Text(
+                    text =
+                    stringResource(
+                        Res.string.buyer_cart_reorder_items_skipped,
+                        notice.skippedItemNames.joinToString(", "),
+                    ),
+                    style = AppTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = AppTheme.colors.status.warning,
+                )
+            }
         }
     }
 }

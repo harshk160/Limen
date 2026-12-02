@@ -125,6 +125,7 @@ import org.jetbrains.compose.resources.stringResource
 fun OrderStatusScreen(
     viewModel: OrderStatusViewModel,
     onBackToShops: () -> Unit,
+    onBack: () -> Unit = onBackToShops,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -140,6 +141,7 @@ fun OrderStatusScreen(
         uiState = uiState,
         onUiEvent = viewModel::onUiEvent,
         onBackToShops = onBackToShops,
+        onBack = onBack,
         modifier = modifier,
     )
 }
@@ -149,6 +151,7 @@ fun OrderStatusScreen(
     uiState: OrderStatusUiState,
     onUiEvent: (OrderStatusUiEvent) -> Unit,
     onBackToShops: () -> Unit,
+    onBack: () -> Unit = onBackToShops,
     modifier: Modifier = Modifier,
 ) {
     val upiLauncher = LocalUpiLauncher.current
@@ -163,7 +166,7 @@ fun OrderStatusScreen(
         OrderStatusTopBar(
             shopName = uiState.order?.shopName ?: stringResource(Res.string.buyer_order_status_title),
             shortOrderNumber = uiState.shortOrderNumber,
-            onBack = onBackToShops,
+            onBack = onBack,
         )
 
         Divider()

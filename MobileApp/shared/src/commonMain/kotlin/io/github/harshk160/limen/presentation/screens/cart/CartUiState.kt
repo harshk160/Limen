@@ -3,6 +3,7 @@ package io.github.harshk160.limen.presentation.screens.cart
 import io.github.harshk160.limen.core.money.OrderAmounts
 import io.github.harshk160.limen.data.cart.Cart
 import io.github.harshk160.limen.data.cart.CartLine
+import io.github.harshk160.limen.data.cart.CartReorderNotice
 
 sealed interface PlaceOrderError {
     data object ShopNotAccepting : PlaceOrderError
@@ -30,6 +31,9 @@ data class CartUiState(
 
     val amounts: OrderAmounts?
         get() = cart.amounts
+
+    val reorderNotice: CartReorderNotice?
+        get() = cart.reorderNotice?.takeIf { it.hasNotice }
 
     val isPlaceOrderEnabled: Boolean
         get() = !isEmpty && !isPlacingOrder
