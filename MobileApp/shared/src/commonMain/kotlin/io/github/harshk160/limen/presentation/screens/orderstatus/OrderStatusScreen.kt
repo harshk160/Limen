@@ -58,6 +58,8 @@ import io.github.harshk160.limen.generated.resources.buyer_order_cancel_button
 import io.github.harshk160.limen.generated.resources.buyer_order_cancel_dialog_confirm
 import io.github.harshk160.limen.generated.resources.buyer_order_cancel_dialog_title
 import io.github.harshk160.limen.generated.resources.buyer_order_cancelling
+import io.github.harshk160.limen.generated.resources.buyer_order_did_not_pay_dialog_body
+import io.github.harshk160.limen.generated.resources.buyer_order_did_not_pay_dialog_title
 import io.github.harshk160.limen.generated.resources.buyer_order_failure_approval_timeout
 import io.github.harshk160.limen.generated.resources.buyer_order_failure_cancelled
 import io.github.harshk160.limen.generated.resources.buyer_order_failure_payment_timeout
@@ -82,6 +84,8 @@ import io.github.harshk160.limen.generated.resources.buyer_order_pay_opening_upi
 import io.github.harshk160.limen.generated.resources.buyer_order_payment_check_status
 import io.github.harshk160.limen.generated.resources.buyer_order_payment_demo_verify_button
 import io.github.harshk160.limen.generated.resources.buyer_order_payment_demo_verify_note
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_did_not_pay_button
+import io.github.harshk160.limen.generated.resources.buyer_order_payment_did_not_pay_helper
 import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_in_progress
 import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_not_payable
 import io.github.harshk160.limen.generated.resources.buyer_order_payment_error_not_reported
@@ -320,9 +324,13 @@ fun OrderStatusScreen(
                                     panelKind = panelKind,
                                     isActionInFlight = uiState.isPaymentActionInFlight,
                                     isTryAgainEnabled = uiState.isTryAgainEnabled,
+                                    showDidNotPayRecovery = uiState.showDidNotPayRecovery,
                                     onCheckStatus = { onUiEvent(OrderStatusUiEvent.CheckPaymentStatus) },
                                     onSelfReportCompleted = {
                                         onUiEvent(OrderStatusUiEvent.SelfReportPaymentCompleted)
+                                    },
+                                    onDidNotPayRequested = {
+                                        onUiEvent(OrderStatusUiEvent.DidNotPayRequested)
                                     },
                                     onSimulateVerification = {
                                         onUiEvent(OrderStatusUiEvent.SimulateBankVerification)
@@ -347,10 +355,12 @@ fun OrderStatusScreen(
                                     panelKind = panelKind,
                                     isActionInFlight = uiState.isPaymentActionInFlight,
                                     isTryAgainEnabled = false,
+                                    showDidNotPayRecovery = false,
                                     onCheckStatus = { onUiEvent(OrderStatusUiEvent.CheckPaymentStatus) },
                                     onSelfReportCompleted = {
                                         onUiEvent(OrderStatusUiEvent.SelfReportPaymentCompleted)
                                     },
+                                    onDidNotPayRequested = {},
                                     onSimulateVerification = {
                                         onUiEvent(OrderStatusUiEvent.SimulateBankVerification)
                                     },
@@ -441,6 +451,13 @@ fun OrderStatusScreen(
         NoUpiAppDemoDialog(
             onConfirmDemoPayment = { onUiEvent(OrderStatusUiEvent.ConfirmDemoUpiPayment) },
             onDismiss = { onUiEvent(OrderStatusUiEvent.DismissNoUpiAppDialog) },
+        )
+    }
+
+    if (uiState.isDidNotPayConfirmationVisible) {
+        DidNotPayConfirmationDialog(
+            onConfirm = { onUiEvent(OrderStatusUiEvent.DidNotPayConfirmed) },
+            onDismiss = { onUiEvent(OrderStatusUiEvent.DidNotPayDismissed) },
         )
     }
 }
@@ -552,8 +569,10 @@ private fun PaymentStatusPanelCard(
     panelKind: PaymentPanelKind,
     isActionInFlight: Boolean,
     isTryAgainEnabled: Boolean,
+    showDidNotPayRecovery: Boolean,
     onCheckStatus: () -> Unit,
     onSelfReportCompleted: () -> Unit,
+    onDidNotPayRequested: () -> Unit,
     onSimulateVerification: () -> Unit,
     onTryAgain: () -> Unit,
 ) {
@@ -650,6 +669,36 @@ private fun PaymentStatusPanelCard(
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                         )
+                    }
+
+                    if (showDidNotPayRecovery) {
+                        Divider()
+
+                        Text(
+                            text = stringResource(Res.string.buyer_order_payment_did_not_pay_helper),
+                            style = AppTheme.typography.bodySmall,
+                            color =
+                            if (isWarningTone) {
+                                primaryTextColor.copy(alpha = 0.9f)
+                            } else {
+                                AppTheme.colors.text.secondary
+                            },
+                        )
+
+                        OutlinedButton(
+                            onClick = onDidNotPayRequested,
+                            enabled = !isActionInFlight,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, primaryTextColor.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.buyer_order_payment_did_not_pay_button),
+                                color = primaryTextColor,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
 
@@ -777,6 +826,46 @@ private fun NoUpiAppDemoDialog(
 }
 
 @Composable
+private fun DidNotPayConfirmationDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.buyer_order_did_not_pay_dialog_title),
+                style = AppTheme.typography.h6,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(Res.string.buyer_order_did_not_pay_dialog_body),
+                style = AppTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colors.primary,
+                    contentColor = AppTheme.colors.onPrimary,
+                ),
+            ) {
+                Text(text = stringResource(Res.string.buyer_order_payment_did_not_pay_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.buyer_back))
+            }
+        },
+    )
+}
+
+@Composable
 private fun PickupOtpCard(otp: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -851,7 +940,7 @@ private fun OrderProgressStepperCard(stepper: OrderProgressDisplay.Stepper) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = if (isCompleted) "✓" else "${index + 1}",
+                                text = if (isCompleted) "\u2713" else "${index + 1}",
                                 style = AppTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color =

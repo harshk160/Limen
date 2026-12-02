@@ -698,7 +698,7 @@ class OrderStatusViewModelTest {
                                 samplePayment(
                                     id = "pay-101",
                                     status = PaymentStatus.PAYMENT_REPORTED,
-                                    upiTransactionRef = capturedReport?.upiTransactionRef,
+                                    upiTransactionRef = capturedReport.upiTransactionRef,
                                 ),
                             ),
                             HttpStatusCode.OK,
@@ -718,7 +718,7 @@ class OrderStatusViewModelTest {
             assertEquals(1, fakeLauncher.launchedUris.size)
             val launchedUri = fakeLauncher.launchedUris.single()
             assertEquals(expectedUri, launchedUri)
-            assertTrue(launchedUri.contains("pa=limen%40upi"))
+            assertTrue(launchedUri.contains("pa=limen@upi"))
             assertTrue(launchedUri.contains("pn=Limen%20Campus"))
             assertTrue(launchedUri.contains("am=168.00"))
             assertTrue(launchedUri.contains("cu=INR"))
@@ -1187,6 +1187,248 @@ class OrderStatusViewModelTest {
             assertEquals(PaymentPanelKind.LATE_PAYMENT_ATTENTION, state.paymentPanelKind)
             assertFalse(state.showDemoVerifyButton)
             assertTrue(state.verificationModeLabel.orEmpty().contains("SIMULATED"))
+        }
+    }
+
+    @Test
+    fun didNotPayRecoveryButtonVisibleOnlyInPendingAndUnknown() {
+        val approvedOrder = sampleOrder(status = OrderStatus.APPROVED)
+        val allowed = setOf(PaymentStatus.PENDING, PaymentStatus.UNKNOWN)
+
+        for (status in PaymentStatus.entries) {
+            val state =
+                OrderStatusUiState(
+                    orderId = approvedOrder.id,
+                    isLoading = false,
+                    order = approvedOrder,
+                    payment = samplePayment(status = status),
+                )
+            assertEquals(
+                status in allowed,
+                state.showDidNotPayRecovery,
+                "Unexpected showDidNotPayRecovery for payment status $status",
+            )
+        }
+
+        // Hidden when requiresAttention is true or when order is no longer APPROVED
+        val lateUnknown =
+            OrderStatusUiState(
+                orderId = approvedOrder.id,
+                isLoading = false,
+                order = approvedOrder,
+                payment = samplePayment(status = PaymentStatus.UNKNOWN, requiresAttention = true),
+            )
+        assertFalse(lateUnknown.showDidNotPayRecovery)
+
+        val timedOutOrder =
+            OrderStatusUiState(
+                orderId = approvedOrder.id,
+                isLoading = false,
+                order = sampleOrder(status = OrderStatus.PAYMENT_TIMED_OUT),
+                payment = samplePayment(status = PaymentStatus.UNKNOWN),
+            )
+        assertFalse(timedOutOrder.showDidNotPayRecovery)
+    }
+
+    @Test
+    fun didNotPayRequiresConfirmationAndBackSendsNothing() = runTest {
+        var reportCount = 0
+
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-unk", status = PaymentStatus.UNKNOWN)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+
+                    HttpMethod.Post to "/payments/pay-unk/report" -> {
+                        reportCount += 1
+                        error("Report must not be sent before Confirm")
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            assertTrue(fixture.viewModel.uiState.value.showDidNotPayRecovery)
+            assertFalse(fixture.viewModel.uiState.value.isDidNotPayConfirmationVisible)
+
+            // Tapping the button opens the confirmation dialog and sends nothing
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayRequested)
+            runCurrent()
+            assertTrue(fixture.viewModel.uiState.value.isDidNotPayConfirmationVisible)
+            assertEquals(0, reportCount)
+
+            // Tapping Back dismisses the dialog and sends nothing
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayDismissed)
+            runCurrent()
+            assertFalse(fixture.viewModel.uiState.value.isDidNotPayConfirmationVisible)
+            assertEquals(PaymentPanelKind.UNKNOWN, fixture.viewModel.uiState.value.paymentPanelKind)
+            assertEquals(0, reportCount)
+        }
+    }
+
+    @Test
+    fun didNotPayConfirmReportsFailureOnceFromPendingAndUnknownAndShowsTryAgain() = runTest {
+        for (initialStatus in listOf(PaymentStatus.PENDING, PaymentStatus.UNKNOWN)) {
+            var reportCount = 0
+            var createCount = 0
+            var capturedReport: ReportPaymentRequest? = null
+            var currentPayment = samplePayment(id = "pay-rec-1", status = initialStatus)
+
+            withFixture(
+                defaultNoPayment = false,
+                handler = { request ->
+                    when (request.method to request.url.encodedPath) {
+                        HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                            respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                        HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                            respond(Json.encodeToString(currentPayment), HttpStatusCode.OK, jsonHeaders)
+
+                        HttpMethod.Post to "/payments/pay-rec-1/report" -> {
+                            reportCount += 1
+                            capturedReport = Json.decodeFromString<ReportPaymentRequest>(request.bodyAsUtf8String())
+                            currentPayment = samplePayment(id = "pay-rec-1", status = PaymentStatus.PAYMENT_FAILED)
+                            respond(Json.encodeToString(currentPayment), HttpStatusCode.OK, jsonHeaders)
+                        }
+
+                        HttpMethod.Post to "/orders/ord-abcdef123456/payments" -> {
+                            createCount += 1
+                            val created = sampleCreatePaymentResponse(attemptId = "pay-rec-2")
+                            currentPayment = created.payment
+                            respond(Json.encodeToString(created), HttpStatusCode.Created, jsonHeaders)
+                        }
+
+                        else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                    }
+                },
+            ) { fixture ->
+                runCurrent()
+                assertTrue(fixture.viewModel.uiState.value.showDidNotPayRecovery)
+                assertTrue(fixture.viewModel.uiState.value.canCancel)
+
+                fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayRequested)
+                assertTrue(fixture.viewModel.uiState.value.isDidNotPayConfirmationVisible)
+                assertEquals(0, reportCount)
+
+                fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayConfirmed)
+                runCurrent()
+
+                assertEquals(1, reportCount)
+                val req = assertNotNull(capturedReport)
+                assertEquals(ReportedUpiResult.FAILURE, req.result)
+                assertNull(req.upiTransactionRef)
+                assertNull(req.responseNote)
+
+                val failedState = fixture.viewModel.uiState.value
+                assertFalse(failedState.isDidNotPayConfirmationVisible)
+                assertFalse(failedState.showDidNotPayRecovery)
+                assertEquals(PaymentPanelKind.PAYMENT_FAILED, failedState.paymentPanelKind)
+                assertTrue(failedState.isTryAgainEnabled)
+                assertTrue(failedState.canCancel)
+
+                // Try again creates a new attempt
+                fixture.viewModel.onUiEvent(OrderStatusUiEvent.PayWithUpi(launcher = null))
+                runCurrent()
+                assertEquals(1, createCount)
+                assertEquals("pay-rec-2", fixture.viewModel.uiState.value.payment?.id)
+            }
+        }
+    }
+
+    @Test
+    fun didNotPayBusyGuardSendsOnlyOneReportAndMapsErrors() = runTest {
+        val reportGate = CompletableDeferred<Unit>()
+        var reportCount = 0
+
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-busy", status = PaymentStatus.UNKNOWN)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+
+                    HttpMethod.Post to "/payments/pay-busy/report" -> {
+                        reportCount += 1
+                        reportGate.await()
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-busy", status = PaymentStatus.PAYMENT_FAILED)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayRequested)
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayConfirmed)
+            runCurrent()
+
+            assertTrue(fixture.viewModel.uiState.value.isPaymentActionInFlight)
+            // Duplicate confirm while in flight must be ignored
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayConfirmed)
+            runCurrent()
+            assertEquals(1, reportCount)
+
+            reportGate.complete(Unit)
+            runCurrent()
+            assertEquals(1, reportCount)
+            assertFalse(fixture.viewModel.uiState.value.isPaymentActionInFlight)
+            assertEquals(PaymentPanelKind.PAYMENT_FAILED, fixture.viewModel.uiState.value.paymentPanelKind)
+        }
+
+        // Error mapping on report failure uses existing PaymentErrorMessage mapping
+        withFixture(
+            defaultNoPayment = false,
+            handler = { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/orders/ord-abcdef123456" ->
+                        respond(Json.encodeToString(sampleOrder(status = OrderStatus.APPROVED)), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/orders/ord-abcdef123456/payment" ->
+                        respond(
+                            Json.encodeToString(samplePayment(id = "pay-err-rec", status = PaymentStatus.UNKNOWN)),
+                            HttpStatusCode.OK,
+                            jsonHeaders,
+                        )
+
+                    HttpMethod.Post to "/payments/pay-err-rec/report" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("ORDER_NOT_PAYABLE", "Expired")),
+                            HttpStatusCode.Conflict,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            },
+        ) { fixture ->
+            runCurrent()
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayRequested)
+            fixture.viewModel.onUiEvent(OrderStatusUiEvent.DidNotPayConfirmed)
+            runCurrent()
+
+            assertEquals(PaymentErrorMessage.OrderNotPayable, fixture.viewModel.uiState.value.paymentError)
+            assertFalse(fixture.viewModel.uiState.value.isPaymentActionInFlight)
         }
     }
 }

@@ -405,4 +405,11 @@
     <string name="buyer_order_cancel_dialog_title">Cancel this order?</string>
     <string name="buyer_order_cancel_dialog_confirm">Confirm</string>
 
+
+    <!-- Buyer Order Status unknown-payment recovery (Session F3) -->
+    <string name="buyer_order_payment_did_not_pay_helper">Closed the UPI app without paying? Check your bank app first, then use this.</string>
+    <string name="buyer_order_payment_did_not_pay_button">I didn't pay — try again</string>
+    <string name="buyer_order_did_not_pay_dialog_title">Did any money leave your account?</string>
+    <string name="buyer_order_did_not_pay_dialog_body">Only continue if you are sure no money was debited. Check your bank or UPI app first.</string>
+
 </resources>

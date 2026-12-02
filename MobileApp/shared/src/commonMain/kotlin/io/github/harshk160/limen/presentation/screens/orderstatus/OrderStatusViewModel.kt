@@ -65,7 +65,7 @@ class OrderStatusViewModel(
 
     /**
      * Polls [OrderRepository.getBuyerOrder] every [pollIntervalMillis] ms while the screen is visible.
-     * Intentional MVP shortcut (T7.1 / tech-stack.md §6); replaced by queue-based notifications in T15.5.
+     * Intentional MVP shortcut (T7.1 / tech-stack.md section 6); replaced by queue-based notifications in T15.5.
      * Stops automatically once the order reaches a terminal status, returns 404, or the ViewModel clears.
      */
     fun startPolling() {
@@ -123,6 +123,18 @@ class OrderStatusViewModel(
 
             OrderStatusUiEvent.SelfReportPaymentCompleted -> selfReportPaymentCompleted()
 
+            OrderStatusUiEvent.DidNotPayRequested -> {
+                val state = _uiState.value
+                if (state.isPaymentActionInFlight || !state.showDidNotPayRecovery) return
+                _uiState.update { it.copy(isDidNotPayConfirmationVisible = true) }
+            }
+
+            OrderStatusUiEvent.DidNotPayDismissed -> {
+                _uiState.update { it.copy(isDidNotPayConfirmationVisible = false) }
+            }
+
+            OrderStatusUiEvent.DidNotPayConfirmed -> confirmDidNotPay()
+
             OrderStatusUiEvent.SimulateBankVerification -> simulateBankVerification()
 
             OrderStatusUiEvent.DismissPaymentError -> {
@@ -169,6 +181,7 @@ class OrderStatusViewModel(
                             isNotFound = true,
                             isServerUnreachable = false,
                             isCancelConfirmationVisible = false,
+                            isDidNotPayConfirmationVisible = false,
                             noUpiAppAttemptId = null,
                         )
                     }
@@ -191,7 +204,14 @@ class OrderStatusViewModel(
         paymentResult.onSuccess { latest ->
             _uiState.update { state ->
                 if (latest != null) {
-                    state.copy(payment = latest)
+                    val keepDidNotPayDialog =
+                        state.isDidNotPayConfirmationVisible &&
+                            !latest.requiresAttention &&
+                            (latest.status == PaymentStatus.PENDING || latest.status == PaymentStatus.UNKNOWN)
+                    state.copy(
+                        payment = latest,
+                        isDidNotPayConfirmationVisible = keepDidNotPayDialog,
+                    )
                 } else {
                     state
                 }
@@ -224,6 +244,12 @@ class OrderStatusViewModel(
                 isCancelConfirmationVisible =
                 if (sanitizedOrder.status == OrderStatus.CREATED || sanitizedOrder.status == OrderStatus.APPROVED) {
                     state.isCancelConfirmationVisible
+                } else {
+                    false
+                },
+                isDidNotPayConfirmationVisible =
+                if (sanitizedOrder.status == OrderStatus.APPROVED) {
+                    state.isDidNotPayConfirmationVisible
                 } else {
                     false
                 },
@@ -274,6 +300,7 @@ class OrderStatusViewModel(
                 isPaymentActionInFlight = true,
                 paymentError = null,
                 noUpiAppAttemptId = null,
+                isDidNotPayConfirmationVisible = false,
             )
         }
 
@@ -382,6 +409,7 @@ class OrderStatusViewModel(
         _uiState.update {
             it.copy(
                 isPaymentActionInFlight = true,
+                isDidNotPayConfirmationVisible = false,
                 paymentError = null,
             )
         }
@@ -392,6 +420,39 @@ class OrderStatusViewModel(
                 request =
                 ReportPaymentRequest(
                     result = ReportedUpiResult.SUCCESS,
+                    upiTransactionRef = null,
+                    responseNote = null,
+                ),
+            )
+        }
+    }
+
+    private fun confirmDidNotPay() {
+        val current = _uiState.value
+        if (current.isPaymentActionInFlight) return
+        val currentPayment = current.payment ?: return
+        if (
+            currentPayment.requiresAttention ||
+            (currentPayment.status != PaymentStatus.PENDING && currentPayment.status != PaymentStatus.UNKNOWN)
+        ) {
+            _uiState.update { it.copy(isDidNotPayConfirmationVisible = false) }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isPaymentActionInFlight = true,
+                isDidNotPayConfirmationVisible = false,
+                paymentError = null,
+            )
+        }
+
+        viewModelScope.launch {
+            submitPaymentReport(
+                attemptId = currentPayment.id,
+                request =
+                ReportPaymentRequest(
+                    result = ReportedUpiResult.FAILURE,
                     upiTransactionRef = null,
                     responseNote = null,
                 ),
