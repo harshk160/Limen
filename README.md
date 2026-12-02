@@ -48,10 +48,10 @@ Buyer places order ─► Shop approves/rejects (180 s) ─► Buyer pays via UP
 
 ## Quick start (about 15 minutes after the first build)
 
-Prerequisites: **JDK 17 or newer** (Gradle downloads the exact JDK 17 toolchain on first run, so internet is needed), Git. For Android: **Android Studio** with **Android SDK Platform 37**, an emulator or a phone. All commands run in the `MobileApp` folder. On macOS/Linux use `./gradlew` instead of `.\gradlew.bat`. The first build downloads dependencies and can take 10–20 minutes.
+Prerequisites: **JDK 17 or newer** (Gradle downloads the exact JDK 17 toolchain on first run, so internet is needed), Git. For Android: **Android Studio** with **Android SDK Platform 37**, an emulator or a phone. If running Android Gradle tasks from the command line before opening `MobileApp` in Android Studio, either set `ANDROID_HOME` or create `MobileApp/local.properties` with `sdk.dir=<path-to-Android-SDK>` (Android Studio creates this file automatically when you open `MobileApp`). All commands run in the `MobileApp` folder. On macOS/Linux use `./gradlew` instead of `.\gradlew.bat`. The first build downloads dependencies and can take 10–20 minutes.
 
 ```bash
-git clone <this repository>
+git clone https://github.com/harshk160/Limen.git
 cd Limen/MobileApp
 ```
 
