@@ -20,7 +20,7 @@ Limen is my entry for the Kotlin Multiplatform Contest 2026/27. It is a working 
 - **`:shared`** — the Compose Multiplatform app layer: screens, view models, API client and repositories, used by **both** Android and desktop.
 - Platform code is small: the Android activity that launches UPI apps, the desktop window and sound.
 
-Share of Kotlin code shared across platforms: **<!-- TODO(owner): fill from docs/shared-code.md (T10.7) --> %** (counting rules in `docs/shared-code.md`).
+Share of Kotlin code shared across platforms: **95.3%** across the Android and Windows desktop clients (**84.6%** overall including the JVM Ktor server as platform-specific; counting rules in `docs/shared-code.md`).
 
 ## How an order works
 
