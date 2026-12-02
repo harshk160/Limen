@@ -1,141 +1,137 @@
-# Koko — KMPStarterKit
+# Limen — campus pre-order & pickup, built with Kotlin Multiplatform
 
-**Koko** is the KMP contest starter kit — a Kotlin Multiplatform + Compose Multiplatform boilerplate for building Android and iOS apps with a shared codebase.
+Skip the queue at campus food counters: order ahead from your phone, the shop approves, you pay, and you pick up with a 4-digit code.
 
-## Getting Started
+Limen is my entry for the Kotlin Multiplatform Contest 2026/27. It is a working order loop across **three Kotlin targets that share one rulebook**:
 
-We have built the KMP Contest Starter Kit (nicknamed Koko) as the fastest way to transform your idea from a production-grade app on Google Play and the App Store. If you are looking to get started with KMP, we recommend that you run through the "KMP Quickstart" at https://kotlinlang.org/docs/multiplatform/quickstart.html and the "Create Your First Compose Multiplatform app" at https://kotlinlang.org/docs/multiplatform/compose-multiplatform-create-first-app.html - and then come back once you have completed both of those. 
+| Piece | Platform | What it does |
+|---|---|---|
+| Buyer app | **Android** (Compose Multiplatform) | browse shops, build a cart, place an order, pay through a UPI app, track the order, pick up with an OTP, re-order |
+| Shop counter app | **Windows desktop** (Compose Multiplatform, JVM) | live order board, new-order alert, approve/reject, prepare/ready, enter the pickup OTP, shop status |
+| Backend | **JVM** (Ktor) | accounts and JWT login, shops and menus, the order and payment state machines, timeouts, OTP, settlement records |
 
-To get started with Koko, open this project in Android Studio and type `Proceed with koko-getting-started skill` into the agent's chat panel.
+<!-- TODO(owner): add 3–4 screenshots of YOUR OWN screens (buyer shop list, order status, shop order board) under docs/img/ and link them here. Do not include screenshots of third-party payment apps. -->
 
-Documentation: https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/ 
+**Demo video (3–5 min):** <!-- TODO(owner): paste the link -->
 
-> **Cloning on Windows?** This repo uses git symlinks (`CLAUDE.md`/`GEMINI.md` → `AGENTS.md`,
-> `.claude/skills` → `skills/`). On Windows, clone with symlinks enabled or they become plain text
-> files and AI-agent skill discovery silently breaks: enable **Developer Mode** (Settings → For
-> developers), then `git clone -c core.symlinks=true <repo-url>`. Also note `Documentation/` is a
-> submodule — use `git clone --recurse-submodules` if you want the docs site locally (optional).
+## What is shared (the Kotlin Multiplatform part)
 
-## Project Structure
+- **`:libs:core`** — a Kotlin Multiplatform library used by the Android app, the desktop app **and the server**: the integer-paise `Money` type, order/payment/settlement state machines, timeout rules, commission math, serializable DTOs, the UPI link builder and the `PaymentRepository` seam. The client and the server cannot disagree about the rules because they run the same code.
+- **`:shared`** — the Compose Multiplatform app layer: screens, view models, API client and repositories, used by **both** Android and desktop.
+- Platform code is small: the Android activity that launches UPI apps, the desktop window and sound.
+
+Share of Kotlin code shared across platforms: **<!-- TODO(owner): fill from docs/shared-code.md (T10.7) --> %** (counting rules in `docs/shared-code.md`).
+
+## How an order works
 
 ```
-├── MobileApp/         # Compose Multiplatform mobile app (Android, iOS, Web, Desktop)
-├── Web/               # Firebase Hosting landing page + Cloud Functions backend
-├── Documentation/     # Docusaurus documentation site (git submodule) — kotlinfoundation.org/kmp-contest-starter-kit-documentation
-├── AiGuidelines/      # AI-assisted development guidelines & agent prompts
-├── skills/            # Agent-agnostic skills (SKILL.md format) for coding agents
-├── .github/           # GitHub Actions workflows + composite actions (PR checks, publish, web build)
-└── AGENTS.md          # Primary AI-agent context file (CLAUDE.md symlinks here)
+Buyer places order ─► Shop approves/rejects (180 s) ─► Buyer pays via UPI (300 s)
+      │                                                       │
+      ▼                                                       ▼
+  timed out / rejected ──► "Order again"          payment reported ─► verified (SIMULATED, see below)
+                                                              │
+                                   Shop prepares ─► marks ready ─► Buyer sees 4-digit OTP ─► Shop enters OTP ─► done
 ```
 
-## Features
+- Prices come from the **server's menu**; clients never send prices. Money is integer paise (no floating point).
+- Order, payment and settlement are **three separate state machines** (`docs/adr/ADR-0003-order-lifecycle.md`).
+- Approval and payment windows are enforced on the server; expired orders land in the buyer's **Timed out / not completed** list with a one-tap **Order again**.
+- The OTP is generated by the server, shown only to the owning buyer when the order is ready, compared in constant time, and locks after 5 wrong attempts.
 
-### Core
-- **[Authentication](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/auth)** — Google & Apple sign-in via Firebase Authentication
-- **[In-App Purchases & Subscriptions](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/inapp-purchases-subscription)** — Adapty (default) and RevenueCat integration (switchable via the `SUBSCRIPTION_PROVIDER` gradle property)
-- **[Push Notifications](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/notifications)** — Firebase Cloud Messaging for Android & iOS
-- **[In-App Review](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/inapp-review)** — Native app rating prompts
-- **[Feature Flags / Remote Config](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/feature-flag)** — Runtime feature toggling via Firebase Remote Config
-- **[Firebase Integration](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/firebase-integration)** — Analytics, Crashlytics, Messaging, Remote Config
+## Payments — please read (honest summary)
 
-### Data & Networking
-- **[Network](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/network)** — Ktor HTTP client with centralized config, JSON serialization, logging
-- **[Local Storage](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/local-storage)** — Room database for offline persistence
-- **[User Preferences](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/user-preferences)** — Jetpack DataStore Preferences on all targets (file-based on Android/iOS/JVM, `WebLocalStorage` on web)
-- **Runtime Permissions** — [Calf](https://github.com/MohamedRejeb/Calf)-backed `AppPermissionState` API with ready-made helpers for notification, camera, gallery, location, and microphone permissions
-- **Splash Screen** — native launch screen on both platforms (no library): Android `core-splashscreen` theme + iOS declarative `UILaunchScreen`. Rebrand by editing the color/icon (see the *Splash Screen* section in `AGENTS.md`/`CLAUDE.md`)
+- The Android app starts a **real `upi://pay` intent** to the UPI apps installed on the phone, with the correct receiver, amount and note. In tests the chooser listed three UPI apps and they opened with the right details.
+- In my tests **no real transfer completed**: one app reported a bank-limit error after the PIN, one a technical error, one rejected the request type. I did not establish why (details: `docs/adr/ADR-0006-upi-handoff-findings.md`). A missing or failed callback is recorded as such and never as success.
+- A UPI app's "success" is only a *claim*. The server decides what is verified, and in this MVP verification is **simulated**: it is an explicit **DEMO** button in the buyer app, labeled "SIMULATED" everywhere, and the shop app shows a "DEMO — payment verification is simulated" banner. **No real money moves in the demo.**
+- Real collection needs a licensed payment arrangement (KYC, business registration); that is planned future work, not claimed here.
+- If the phone has no UPI app (for example an emulator) the app offers a clearly labeled "DEMO: simulate a successful UPI payment".
 
-### UI & Development
-- **[UI Components](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/ui-components)** — Pre-built design system with reusable Compose components
-- **[Screen Generator](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/screen-generator)** — Bash script to scaffold new screens with boilerplate
-- **[Logging](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/logging)** — Structured logging via Napier
+## Quick start (about 15 minutes after the first build)
 
-### Quality & Testing
-- **Spotless + ktlint** — Run `./gradlew spotlessApply` to auto-format Kotlin source and Gradle KTS. Enforced on every PR.
-- **Unit & Compose UI tests** — `kotlinx-coroutines-test` for `Flow` / ViewModel tests; `runComposeUiTest` for headless UI tests on JVM. Run via `./gradlew :shared:jvmTest :shared:testAndroidHostTest`.
-- **Screenshot tests (optional, local)** — Roborazzi + ComposablePreviewScanner can snapshot every `@Preview` under `io.github.harshk160.limen.*`. Record baselines with `./gradlew :shared:recordRoborazziAndroidHostTest`, then compare with `./gradlew :shared:verifyRoborazziAndroidHostTest`. Goldens are not committed and verification is not part of PR checks.
-- **Storefront screenshot generator** — `./scripts/generate_store_screenshots.sh` renders every `@Preview @StoreScreenshot` composable at App Store / Play Store pixel sizes, ready to upload. The capture is the screen as it renders — no marketing chrome, device frames, or headlines added. No Fastlane / ImageMagick required.
-
-### Monetization & Growth
-- **[Google AdMob Ads](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/admob-ads)** — Banner, interstitial, and rewarded ads
-- **[Flexible Credit System](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/credits-system)** — Local credit system with renewable credits
-- **No-premium mode** — the default (`AppConfiguration.PREMIUM_FEATURES_ENABLED = false`): no paywall, no subscriptions, credits off, all features free. Flip it to `true` when you add premium features (the app can still be free to download)
-
-### AI & Backend
-- **[AI Integration](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/ai-integration)** — OpenAI, Replicate, and DALL-E via Firebase Cloud Functions (secure API key handling)
-- **[App Landing Page](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/app-landing-page)** — Pre-built landing page template deployable to Firebase Hosting
-
-### DevOps
-- **[GitHub CI/CD Actions](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/github-ci-cd)** — `pr_checks.yml` runs format/test/screenshot/build gates on every PR; release workflows publish to Play Store and App Store from tag pushes. Workflows live at the repo root in `.github/workflows/`.
-- **[Fastlane](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/production/fastlane)** — Pre-configured lanes for Play Store & App Store publishing
-- **[Scripts](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/scripts)** — Helper scripts for package/app-ID refactor, version bumps, keystore generation, module creation, ASO metadata, store-screenshot rendering
-
-## Contributing
-
-We welcome contributions from the community! If you'd like to help improve the Koko template, please review our [Contributing Guidelines](CONTRIBUTING.md) for information on our workflow, code style, and how to submit a Pull Request.
-
-### Production
-- **[Pre-Publishing Checklist](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/production/pre-publishing-checklist)** — Step-by-step checklist for app icons, API keys, signing, and store setup
-- **[Android Production](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/production/android)** — Android keystore and Play Store publishing
-- **[iOS Production](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/production/iOS)** — App Store publishing and certificate setup
-
-For more details, visit the [full documentation](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation).
-
-## Tech Stack
-
-- **Language**: Kotlin 2.3.20
-- **UI**: Compose Multiplatform 1.10.0
-- **Platforms**: Android, iOS, Web (WASM), JVM Desktop
-- **DI**: Koin 4.2.0-beta2
-- **Networking**: Ktor 3.3.1
-- **Database**: Room 3.0.0-alpha01 (KMP — Android, iOS, JVM, wasmJs via OPFS)
-- **Preferences**: DataStore 1.3.0-alpha09 (all targets, incl. js/wasmJs)
-- **Permissions**: Calf 0.12.0
-- **Auth**: Firebase Authentication
-- **Subscriptions**: Adapty (default) / RevenueCat (switchable)
-- **Quality**: Spotless 8.4.0 + ktlint 1.7.1, Roborazzi 1.60.0 + ComposablePreviewScanner 0.9.0 (screenshot tests)
-
-
-| Project | Details |
-|---------|---------|
-| **MobileApp** | See [MobileApp/README.md](MobileApp/README.md) for setup, build commands, and architecture |
-| **Web** | Firebase Hosting static site + Node.js Cloud Functions |
-
-> **New here? Follow the developer journey.** The [`skills/`](skills/README.md) folder is a phase-by-phase path from a cloned template to a shipped, earning app: **getting-started** (run it locally) → **integrations** → **publishing** → **monetization** → **growth**. Each guide is a checklist you can follow with an AI agent *or* by hand — real commands, paths, and console steps, no external docs needed.
-
-### Prerequisites
-
-- JDK 17+
-- Android SDK (for mobile app)
-- Xcode (for iOS builds)
-- Optional: [KDoctor](https://github.com/Kotlin/kdoctor) to verify environment
-
-> **iOS note:** the shared framework links some native SDKs (e.g. Firebase, via KMPNotifier) through Swift Package Manager. The required Kotlin↔SwiftPM linkage package (`MobileApp/iosApp/KotlinMultiplatformLinkedPackage/`) ships committed, so iOS builds — and apps generated from KMPStarterKit — work out of the box. You only regenerate it when you add or change a SwiftPM-backed dependency. See [iOS production docs › SwiftPM Dependencies & the Linkage Package](Documentation/docs/production/iOS.md).
-
-### Cloning with Documentation Submodule
-
-The `Documentation/` directory is a git submodule. To initialize it when cloning:
+Prerequisites: **JDK 17 or newer** (Gradle downloads the exact JDK 17 toolchain on first run, so internet is needed), Git. For Android: **Android Studio** with **Android SDK Platform 37**, an emulator or a phone. All commands run in the `MobileApp` folder. On macOS/Linux use `./gradlew` instead of `.\gradlew.bat`. The first build downloads dependencies and can take 10–20 minutes.
 
 ```bash
-git clone --recurse-submodules <repo-url>
-# Or if already cloned:
-git submodule update --init
+git clone <this repository>
+cd Limen/MobileApp
 ```
 
-## AI-Assisted Development
+### 1. Start the backend (leave it running)
 
-This project is set up to be AI-ready out of the box — coding agents (Claude Code, Codex, Cursor, Aider, etc.) get the same context the team uses:
+```powershell
+.\gradlew.bat :server:run
+```
 
-- **`AGENTS.md`** — Primary context file following the vendor-neutral [agents.md](https://agents.md) convention, auto-read by Codex, Gemini CLI, Cursor, and others (`CLAUDE.md` is a symlink to it, so Claude Code reads the same file)
-- **`AiGuidelines/tech/`** — Architecture patterns & coding conventions
-- **`AiGuidelines/agents/`** — Specialized role prompts (product designer, UI/UX, paywall, onboarding, etc.)
-- **`AiGuidelines/creative/`** — Animation patterns & easter egg inspiration
-- **`AiGuidelines/project/`** — Product requirements & user flow documentation
-- **`skills/`** — A phase-by-phase **developer journey** as agent-agnostic skills (open `SKILL.md` format): five guides — getting-started → integrations → publishing → monetization → growth — plus the one-job task skills they compose (run the app, new screen/model, Firebase, auth, signing, subscriptions, ads, notifications, …). Each is followable by an AI agent or by hand. Index: [`skills/README.md`](skills/README.md). Claude Code discovers them via the `.claude/skills` symlink; other agents via the Skills section in `AGENTS.md` (Gemini/Cursor/Copilot pointer files included)
-- **Build & test workflows** — All quality gates an agent needs are documented in `AGENTS.md` (Spotless, JVM/Android tests, debug build) and enforced in `.github/workflows/pr_checks.yml`
-- **Scaffolding scripts** — `MobileApp/scripts/generate_screen.sh` and `MobileApp/scripts/make_local.sh` keep agent-generated code consistent with project conventions
-- **Environment config** — copy `MobileApp/local.properties.example` → `local.properties`; `MobileApp/scripts/check_env.sh --phase <phase>` reports which required service keys are still placeholders so the agent can ask for them (the build otherwise defaults them and stays green)
+It listens on port 8080 and seeds three shops and five accounts in memory (data resets when the server restarts). Check: open `http://localhost:8080/health` → `{"status":"ok"}`.
 
-## License
+### 2. Start the Windows shop app
 
-Released under the [MIT License](LICENSE) — Copyright (c) 2026 KotlinFoundation.
+```powershell
+.\gradlew.bat :desktopApp:run
+```
+
+Sign in as **shop1@limen.demo**. The server URL defaults to `http://localhost:8080` (editable under "Server").
+
+### 3. Start the Android buyer app (pick one)
+
+- **Emulator:** open the `MobileApp` folder in Android Studio, choose the `androidApp` run configuration and press Run. Sign in as **buyer1@limen.demo**. The app's default server URL is `http://10.0.2.2:8080` (the emulator's name for your computer). If it times out, run `adb reverse tcp:8080 tcp:8080` and set the Server URL to `http://127.0.0.1:8080`.
+- **Phone, no USB:** install the debug APK (`MobileApp/androidApp/build/outputs/apk/debug/androidApp-debug.apk` after `.\gradlew.bat :androidApp:assembleDebug`, or the file attached to the GitHub release: <!-- TODO(owner): release link -->). Put the phone and the computer on the same Wi-Fi (or the phone's hotspot), find the computer's IPv4 address with `ipconfig`, check `http://<that address>:8080/health` in the phone's browser, then enter `http://<that address>:8080` in the app's Server URL field. If Windows Firewall asks about Java, allow it on **private networks** only. The debug build allows plain HTTP for this local setup; a release build would not.
+
+### Demo accounts (demo data only)
+
+| Account | Password | Role |
+|---|---|---|
+| buyer1@limen.demo, buyer2@limen.demo | `limen-demo-1234` | buyer |
+| shop1@limen.demo → Campus Canteen, shop2@limen.demo → Chai Point | `limen-demo-1234` | shop |
+| shop3@limen.demo → Roll Express (starts **Paused**) | `limen-demo-1234` | shop |
+
+## Try the key features (a 5-minute walkthrough)
+
+1. **Buyer (Android):** sign in as buyer1 → shops sorted by distance; Roll Express is hidden until you switch on "Show shops that aren't accepting orders".
+2. Open **Campus Canteen**, add 2 × Masala Dosa and a Veg Sandwich → cart shows subtotal ₹220.00 + 5% fee ₹11.00 = **₹231.00** → **Place order**.
+3. **Shop (Windows):** sign in as shop1 → a banner, a "NEW" chip and a sound announce the order; a countdown shows the approval window. Click **Approve**.
+4. **Buyer:** "Approved! Pay within …" → **Pay with UPI**. With a UPI app installed it opens; on an emulator choose **DEMO: simulate a successful UPI payment**.
+5. **Buyer:** "Payment reported" → tap **DEMO: simulate bank verification** → the stepper moves to **Paid**.
+6. **Shop:** **Start preparing** → **Mark ready**. **Buyer:** a 4-digit **pickup code** appears.
+7. **Shop:** **Enter pickup OTP**; try a wrong code first (attempts left are shown), then the right one → the order completes; the header shows the pending settlement amount.
+8. **Timeouts:** place another order and do nothing → after the approval window the buyer sees "The shop didn't respond in time", finds it under **My orders → Timed out / not completed** and taps **Order again**. Start the server with `$env:LIMEN_APPROVAL_WINDOW_SECONDS="30"` to see this quickly.
+9. **Resilience:** close either app mid-order and reopen it: orders live on the server, **My orders** (buyer) and the board (shop) show the current state.
+
+## Configuration (server environment variables, all optional)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | 8080 | server port |
+| `LIMEN_JWT_SECRET` | random per start | token signing secret (≥ 32 chars if set) |
+| `LIMEN_DEMO_PASSWORD` | `limen-demo-1234` | password of the seeded demo accounts |
+| `LIMEN_APPROVAL_WINDOW_SECONDS` / `LIMEN_PAYMENT_WINDOW_SECONDS` | 180 / 300 | order timeouts |
+| `LIMEN_PLATFORM_UPI_ID` / `LIMEN_PLATFORM_UPI_NAME` | `demo@upi` / `Limen` | UPI receiver passed to UPI apps — use **only your own** UPI ID if you try a real payment |
+| `LIMEN_SIMULATED_VERIFICATION` | `true` | allows the labeled demo verification |
+| `LIMEN_TOKEN_TTL_MINUTES`, `LIMEN_PBKDF2_ITERATIONS`, `LIMEN_EXPIRY_JOB_INTERVAL_MILLIS` | 720, 600000, 5000 | token lifetime, password hashing cost, expiry job interval |
+
+## Tests, formatting and CI
+
+```powershell
+.\gradlew.bat :libs:core:jvmTest :server:test :shared:jvmTest :shared:testAndroidHostTest
+.\gradlew.bat spotlessCheck          # ktlint formatting (Kotlin coding conventions)
+```
+
+GitHub Actions runs formatting, core, shared and server tests, the desktop compile and the Android debug build on every push. Highlights: exhaustive state-machine tests, money and rounding invariants, a full order-loop integration test over HTTP, expiry and late-payment edge cases, a test that fails if any server route lacks a role guard, and log-capture tests proving tokens, passwords and OTPs are never logged.
+
+## Project layout
+
+| Module | Purpose |
+|---|---|
+| `MobileApp/libs/core` | shared KMP library (rules, money, DTOs) |
+| `MobileApp/shared` | Compose Multiplatform app layer (Android + desktop) |
+| `MobileApp/androidApp`, `MobileApp/desktopApp` | platform entry points |
+| `MobileApp/server` | Ktor backend (modules: users, shops, orders, payments; depends only on `:libs:core`) |
+| `docs/` | requirements, best practices, tech stack, payment flow, architecture decisions (`docs/adr`) |
+
+## Known limitations
+
+Data is in memory and resets on restart; accounts are seeded (no registration); payment verification is simulated and real settlement was not demonstrated; locations use a fixed campus point (no GPS permission); sessions are not saved between app launches; order updates use polling (not push); the iOS and web source sets from the starter kit are present but unsupported and untested; building the Android app needs Android SDK Platform 37.
+
+## Credits, licenses and AI assistance
+
+- Licensed under **Apache-2.0** (`LICENSE`). The project started from the Kotlin Foundation's **KMP Contest Starter Kit** (MIT, © 2026 Mirzamehdi Karimov & Measify Kft / KotlinFoundation) — its notice is kept in `THIRD_PARTY_LICENSES/koko-MIT.txt`. Unused starter-kit features (Firebase, ads, subscriptions) were disabled.
+- AI assistants (Gemini, ChatGPT, Claude) helped plan and write code under my specifications and reviews; design decisions and their rationale are recorded in `docs/adr`.
