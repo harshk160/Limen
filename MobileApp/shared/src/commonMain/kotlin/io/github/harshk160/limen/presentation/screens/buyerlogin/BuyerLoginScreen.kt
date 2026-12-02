@@ -353,10 +353,14 @@ private fun BuyerServerEndpointSection(
 @Composable
 private fun resolveBuyerLoginErrorText(error: BuyerLoginError): String = when (error) {
     BuyerLoginError.BlankCredentials -> stringResource(Res.string.shop_login_error_blank_credentials)
+
     BuyerLoginError.BuyerRoleRequired -> stringResource(Res.string.buyer_login_error_not_buyer)
+
     BuyerLoginError.SessionExpired -> stringResource(Res.string.shop_login_error_session_expired)
+
     is BuyerLoginError.NetworkUnreachable ->
         stringResource(Res.string.buyer_login_error_network_hint, error.serverUrl)
+
     is BuyerLoginError.ServerMessage -> error.message
 }
 
