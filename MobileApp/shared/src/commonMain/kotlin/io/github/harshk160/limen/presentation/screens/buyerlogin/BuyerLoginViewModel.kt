@@ -154,14 +154,22 @@ class BuyerLoginViewModel(
                     }
                 },
                 onFailure = { throwable ->
-                    val safeMessage =
-                        (throwable as? ApiException)?.message
-                            ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE
+                    val apiError = throwable as? ApiException
+                    val isNetworkError = apiError?.code == ApiException.CODE_NETWORK_ERROR
+                    val loginError =
+                        if (isNetworkError) {
+                            BuyerLoginError.NetworkUnreachable(endpointStore.currentBaseUrl())
+                        } else {
+                            BuyerLoginError.ServerMessage(
+                                apiError?.message ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE,
+                            )
+                        }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             isAuthenticated = false,
-                            error = BuyerLoginError.ServerMessage(safeMessage),
+                            isServerSectionExpanded = if (isNetworkError) true else it.isServerSectionExpanded,
+                            error = loginError,
                         )
                     }
                 },

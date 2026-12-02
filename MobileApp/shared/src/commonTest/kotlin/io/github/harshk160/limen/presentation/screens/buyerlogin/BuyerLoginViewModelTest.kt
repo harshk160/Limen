@@ -40,7 +40,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.io.IOException
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -247,5 +249,32 @@ class BuyerLoginViewModelTest {
         assertNull(liveFixture.sessionStore.session.value)
         assertFalse(liveFixture.viewModel.uiState.value.isAuthenticated)
         assertEquals(BuyerLoginError.SessionExpired, liveFixture.viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun networkErrorShowsConnectivityHintWithCurrentServerUrlAndNoCredentials() = runTest {
+        val secretPassword = "buyer-secret-net-pass"
+        val customUrl = "http://192.168.43.100:8080"
+        val fixture =
+            createFixture {
+                throw IOException("Connection refused")
+            }
+
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.ServerUrlChanged(customUrl))
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.EmailChanged("buyer1@limen.demo"))
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.PasswordChanged(secretPassword))
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.Submit)
+        advanceUntilIdle()
+
+        val state = fixture.viewModel.uiState.value
+        assertFalse(state.isAuthenticated)
+        assertFalse(state.isLoading)
+        assertTrue(state.isServerSectionExpanded)
+
+        val networkError = assertIs<BuyerLoginError.NetworkUnreachable>(state.error)
+        assertEquals(customUrl, networkError.serverUrl)
+        assertFalse(networkError.toString().contains("buyer1@limen.demo"))
+        assertFalse(networkError.toString().contains(secretPassword))
+        assertTrue(TestCapturingLogger.messages.none { it.contains(secretPassword) })
     }
 }

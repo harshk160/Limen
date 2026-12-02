@@ -442,4 +442,9 @@
     <string name="buyer_cart_reorder_prices_changed">Some prices have changed since your last order.</string>
     <string name="buyer_cart_reorder_items_skipped">Unavailable items were left out: %1$s.</string>
 
+
+    <!-- Shop Dashboard demo banner & Buyer Login connectivity hint (Session F3) -->
+    <string name="shop_dashboard_demo_banner">DEMO — payment verification is simulated</string>
+    <string name="buyer_login_error_network_hint">Can't reach the server at %1$s. Check that the server is running, that your phone and PC are on the same Wi-Fi, and the Server URL below.</string>
+
 </resources>
