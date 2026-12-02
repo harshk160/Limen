@@ -44,6 +44,7 @@ import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_empty
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_loading
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_logout
+import io.github.harshk160.limen.generated.resources.buyer_shop_list_my_orders
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_prep_time
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_refresh
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_show_paused
@@ -60,6 +61,7 @@ fun ShopListScreen(
     viewModel: ShopListViewModel,
     onShopClick: (String) -> Unit,
     onLoggedOut: () -> Unit,
+    onMyOrdersClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,6 +84,7 @@ fun ShopListScreen(
         uiState = uiState,
         onUiEvent = viewModel::onUiEvent,
         onShopClick = onShopClick,
+        onMyOrdersClick = onMyOrdersClick,
         modifier = modifier,
     )
 }
@@ -91,6 +94,7 @@ fun ShopListScreen(
     uiState: ShopListUiState,
     onUiEvent: (ShopListUiEvent) -> Unit,
     onShopClick: (String) -> Unit,
+    onMyOrdersClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -103,6 +107,7 @@ fun ShopListScreen(
         ShopListTopBar(
             isRefreshing = uiState.isRefreshing,
             onRefresh = { onUiEvent(ShopListUiEvent.Refresh) },
+            onMyOrders = onMyOrdersClick,
             onLogout = { onUiEvent(ShopListUiEvent.Logout) },
         )
 
@@ -201,25 +206,28 @@ fun ShopListScreen(
 private fun ShopListTopBar(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    onMyOrders: () -> Unit,
     onLogout: () -> Unit,
 ) {
+    val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = AppTheme.colors.surfaceContainer,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = stringResource(Res.string.buyer_shop_list_title),
-                style = AppTheme.typography.h5,
+                style = AppTheme.typography.h6,
                 fontWeight = FontWeight.Bold,
                 color = AppTheme.colors.text.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(end = 4.dp),
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,16 +237,35 @@ private fun ShopListTopBar(
                         strokeWidth = 2.dp,
                         color = AppTheme.colors.primary,
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                 }
                 TextButton(
                     onClick = onRefresh,
                     enabled = !isRefreshing,
+                    contentPadding = compactPadding,
                 ) {
-                    Text(text = stringResource(Res.string.buyer_shop_list_refresh))
+                    Text(
+                        text = stringResource(Res.string.buyer_shop_list_refresh),
+                        maxLines = 1,
+                    )
                 }
-                TextButton(onClick = onLogout) {
-                    Text(text = stringResource(Res.string.buyer_shop_list_logout))
+                TextButton(
+                    onClick = onMyOrders,
+                    contentPadding = compactPadding,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.buyer_shop_list_my_orders),
+                        maxLines = 1,
+                    )
+                }
+                TextButton(
+                    onClick = onLogout,
+                    contentPadding = compactPadding,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.buyer_shop_list_logout),
+                        maxLines = 1,
+                    )
                 }
             }
         }

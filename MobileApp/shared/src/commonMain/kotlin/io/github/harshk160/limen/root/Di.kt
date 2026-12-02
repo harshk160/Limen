@@ -35,6 +35,7 @@ import io.github.harshk160.limen.presentation.screens.creditbalance.CreditBalanc
 import io.github.harshk160.limen.presentation.screens.gallery.GalleryViewModel
 import io.github.harshk160.limen.presentation.screens.generationresult.GenerationResultViewModel
 import io.github.harshk160.limen.presentation.screens.home.HomeViewModel
+import io.github.harshk160.limen.presentation.screens.myorders.MyOrdersViewModel
 import io.github.harshk160.limen.presentation.screens.onboarding.OnBoardingViewModel
 import io.github.harshk160.limen.presentation.screens.orderstatus.OrderStatusViewModel
 import io.github.harshk160.limen.presentation.screens.paywall.PaywallViewModel
@@ -237,6 +238,14 @@ private val presentationModule = module {
             orderId = orderId,
             orderRepository = get(),
             paymentRepository = get(),
+        )
+    }
+
+    viewModel {
+        MyOrdersViewModel(
+            orderRepository = get(),
+            shopRepository = get(),
+            cartStore = get(),
         )
     }
 

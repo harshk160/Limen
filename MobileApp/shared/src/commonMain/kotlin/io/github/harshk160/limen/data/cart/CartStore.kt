@@ -37,10 +37,19 @@ data class CartLine(
         get() = toOrderLine().lineTotal()
 }
 
+data class CartReorderNotice(
+    val pricesChanged: Boolean = false,
+    val skippedItemNames: List<String> = emptyList(),
+) {
+    val hasNotice: Boolean
+        get() = pricesChanged || skippedItemNames.isNotEmpty()
+}
+
 data class Cart(
     val shopId: String? = null,
     val shopName: String? = null,
     val lines: List<CartLine> = emptyList(),
+    val reorderNotice: CartReorderNotice? = null,
 ) {
     val isEmpty: Boolean
         get() = lines.isEmpty()
@@ -136,6 +145,7 @@ class CartStore(
                         shopId = shopId,
                         shopName = shopName,
                         lines = current.lines + newLine,
+                        reorderNotice = current.reorderNotice,
                     )
                 }
 
@@ -163,9 +173,31 @@ class CartStore(
                         quantity = 1,
                     ),
                 ),
+                reorderNotice = null,
             )
         _cart.value = newCart
         return CartAddResult.Added
+    }
+
+    fun replaceCart(
+        shopId: String,
+        shopName: String,
+        lines: List<CartLine>,
+        reorderNotice: CartReorderNotice? = null,
+    ) {
+        if (lines.isEmpty()) {
+            clear()
+            return
+        }
+        val cappedLines = lines.take(MAX_DISTINCT_LINES)
+        val normalizedNotice = reorderNotice?.takeIf { it.hasNotice }
+        _cart.value =
+            Cart(
+                shopId = shopId,
+                shopName = shopName,
+                lines = cappedLines,
+                reorderNotice = normalizedNotice,
+            )
     }
 
     fun increment(menuItemId: String) {
