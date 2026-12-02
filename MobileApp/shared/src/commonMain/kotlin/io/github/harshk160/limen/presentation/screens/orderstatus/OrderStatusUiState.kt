@@ -150,6 +150,7 @@ data class OrderStatusUiState(
     val payment: PaymentDto? = null,
     val isPaymentActionInFlight: Boolean = false,
     val noUpiAppAttemptId: String? = null,
+    val isDidNotPayConfirmationVisible: Boolean = false,
     val paymentError: PaymentErrorMessage? = null,
     val isServerUnreachable: Boolean = false,
     val isNotFound: Boolean = false,
@@ -198,6 +199,11 @@ data class OrderStatusUiState(
     val showDemoVerifyButton: Boolean
         get() = paymentPanelKind == PaymentPanelKind.PAYMENT_REPORTED
 
+    val showDidNotPayRecovery: Boolean
+        get() =
+            (paymentPanelKind == PaymentPanelKind.PENDING || paymentPanelKind == PaymentPanelKind.UNKNOWN) &&
+                order?.status == OrderStatus.APPROVED
+
     val isTryAgainEnabled: Boolean
         get() =
             paymentPanelKind == PaymentPanelKind.PAYMENT_FAILED &&
@@ -221,7 +227,9 @@ data class OrderStatusUiState(
         "pickupOtp=${if (pickupOtp != null) "<redacted>" else "null"}, " +
         "countdownText=$countdownText, remainingCountdownMillis=$remainingCountdownMillis, " +
         "payment=$payment, isPaymentActionInFlight=$isPaymentActionInFlight, " +
-        "noUpiAppAttemptId=$noUpiAppAttemptId, paymentError=$paymentError, " +
+        "noUpiAppAttemptId=$noUpiAppAttemptId, " +
+        "isDidNotPayConfirmationVisible=$isDidNotPayConfirmationVisible, " +
+        "paymentError=$paymentError, " +
         "isServerUnreachable=$isServerUnreachable, isNotFound=$isNotFound, " +
         "isCancelConfirmationVisible=$isCancelConfirmationVisible, " +
         "isCancelling=$isCancelling, actionMessage=$actionMessage)"
@@ -237,6 +245,9 @@ sealed interface OrderStatusUiEvent {
     data object ConfirmDemoUpiPayment : OrderStatusUiEvent
     data object CheckPaymentStatus : OrderStatusUiEvent
     data object SelfReportPaymentCompleted : OrderStatusUiEvent
+    data object DidNotPayRequested : OrderStatusUiEvent
+    data object DidNotPayDismissed : OrderStatusUiEvent
+    data object DidNotPayConfirmed : OrderStatusUiEvent
     data object SimulateBankVerification : OrderStatusUiEvent
     data object DismissPaymentError : OrderStatusUiEvent
 }
