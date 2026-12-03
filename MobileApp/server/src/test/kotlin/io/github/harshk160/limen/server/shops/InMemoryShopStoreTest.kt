@@ -2,7 +2,13 @@ package io.github.harshk160.limen.server.shops
 
 import io.github.harshk160.limen.core.domain.CampusLocation
 import io.github.harshk160.limen.core.domain.ShopStatus
+import io.github.harshk160.limen.core.dto.MenuItemInput
+import io.github.harshk160.limen.core.menu.MENU_MAX_ITEMS_PER_SHOP
+import io.github.harshk160.limen.core.menu.MENU_MAX_PRICE_PAISE
+import io.github.harshk160.limen.core.menu.MENU_NAME_MAX_LENGTH
+import io.github.harshk160.limen.core.menu.MenuValidationError
 import io.github.harshk160.limen.core.money.Money
+import io.github.harshk160.limen.server.shops.api.MenuChangeResult
 import io.github.harshk160.limen.server.shops.api.UpdateStatusResult
 import io.github.harshk160.limen.server.shops.internal.InMemoryShopStore
 import kotlinx.serialization.json.Json
@@ -114,5 +120,129 @@ class InMemoryShopStoreTest {
         val menuJson = Json.encodeToString(store.menuFor("shop-1")!!)
         assertFalse(menuJson.contains("owner"))
         assertFalse(menuJson.contains("u-seller-1"))
+    }
+
+    @Test
+    fun addMenuItemNormalizesAssignsMonotonicIdAndValidatesInput() {
+        val noShop = store.addMenuItem("u-does-not-exist", MenuItemInput("Poha", Money(2_500L)))
+        assertEquals(MenuChangeResult.NoShop, noShop)
+
+        assertEquals(
+            MenuChangeResult.Invalid(MenuValidationError.NameBlank),
+            store.addMenuItem("u-seller-1", MenuItemInput("   ", Money(2_500L))),
+        )
+        assertEquals(
+            MenuChangeResult.Invalid(MenuValidationError.NameTooLong),
+            store.addMenuItem("u-seller-1", MenuItemInput("a".repeat(MENU_NAME_MAX_LENGTH + 1), Money(2_500L))),
+        )
+        assertEquals(
+            MenuChangeResult.Invalid(MenuValidationError.NameHasControlCharacters),
+            store.addMenuItem("u-seller-1", MenuItemInput("Poha\tSpecial", Money(2_500L))),
+        )
+        assertEquals(
+            MenuChangeResult.Invalid(MenuValidationError.PriceOutOfRange),
+            store.addMenuItem("u-seller-1", MenuItemInput("Poha", Money(0L))),
+        )
+        assertEquals(
+            MenuChangeResult.Invalid(MenuValidationError.PriceOutOfRange),
+            store.addMenuItem("u-seller-1", MenuItemInput("Poha", Money(MENU_MAX_PRICE_PAISE + 1L))),
+        )
+
+        val added =
+            assertIs<MenuChangeResult.Changed>(
+                store.addMenuItem("u-seller-1", MenuItemInput("  Poha  ", Money(2_500L), available = false)),
+            )
+        assertEquals("shop-1-item-6", added.item.id)
+        assertEquals("shop-1", added.item.shopId)
+        assertEquals("Poha", added.item.name)
+        assertEquals(Money(2_500L), added.item.price)
+        assertNull(added.item.imageUrl)
+        assertFalse(added.item.available)
+        assertEquals(added.item, store.findMenuItem("shop-1", "shop-1-item-6"))
+
+        // Duplicate name is case-insensitive after trim within the same shop, allowed in another shop.
+        assertEquals(
+            MenuChangeResult.DuplicateName,
+            store.addMenuItem("u-seller-1", MenuItemInput("  pOHa ", Money(3_000L))),
+        )
+        val otherShopAdded =
+            assertIs<MenuChangeResult.Changed>(
+                store.addMenuItem("u-seller-2", MenuItemInput("Poha", Money(3_000L))),
+            )
+        assertEquals("shop-2-item-6", otherShopAdded.item.id)
+    }
+
+    @Test
+    fun updateMenuItemEnforcesOwnershipValidationAndUniqueNames() {
+        assertEquals(
+            MenuChangeResult.NoShop,
+            store.updateMenuItem("u-missing", "shop-1-item-1", MenuItemInput("New", Money(1_000L))),
+        )
+        // Foreign item looks like ItemNotFound and leaves shop-1 untouched.
+        assertEquals(
+            MenuChangeResult.ItemNotFound,
+            store.updateMenuItem("u-seller-2", "shop-1-item-1", MenuItemInput("Hacked", Money(1_000L))),
+        )
+        assertEquals("Veg Sandwich", store.findMenuItem("shop-1", "shop-1-item-1")?.name)
+
+        // Updating to another existing item's name (different case/spaces) -> DuplicateName.
+        assertEquals(
+            MenuChangeResult.DuplicateName,
+            store.updateMenuItem("u-seller-1", "shop-1-item-1", MenuItemInput("  masala dosa ", Money(6_500L))),
+        )
+
+        // Keeping its own name (with different case/price/availability) succeeds.
+        val updated =
+            assertIs<MenuChangeResult.Changed>(
+                store.updateMenuItem(
+                    "u-seller-1",
+                    "shop-1-item-1",
+                    MenuItemInput("  veg sandwich  ", Money(6_500L), available = false),
+                ),
+            )
+        assertEquals("shop-1-item-1", updated.item.id)
+        assertEquals("veg sandwich", updated.item.name)
+        assertEquals(Money(6_500L), updated.item.price)
+        assertNull(updated.item.imageUrl)
+        assertFalse(updated.item.available)
+        assertEquals(updated.item, store.findMenuItem("shop-1", "shop-1-item-1"))
+    }
+
+    @Test
+    fun deleteMenuItemEnforcesOwnershipAndNeverReusesIds() {
+        assertEquals(MenuChangeResult.NoShop, store.deleteMenuItem("u-missing", "shop-1-item-1"))
+        assertEquals(MenuChangeResult.ItemNotFound, store.deleteMenuItem("u-seller-2", "shop-1-item-1"))
+        assertNotNull(store.findMenuItem("shop-1", "shop-1-item-1"))
+
+        val firstAdded =
+            assertIs<MenuChangeResult.Changed>(
+                store.addMenuItem("u-seller-1", MenuItemInput("Upma", Money(3_500L))),
+            )
+        assertEquals("shop-1-item-6", firstAdded.item.id)
+
+        assertEquals(MenuChangeResult.Deleted, store.deleteMenuItem("u-seller-1", "shop-1-item-6"))
+        assertNull(store.findMenuItem("shop-1", "shop-1-item-6"))
+        assertEquals(MenuChangeResult.ItemNotFound, store.deleteMenuItem("u-seller-1", "shop-1-item-6"))
+
+        val secondAdded =
+            assertIs<MenuChangeResult.Changed>(
+                store.addMenuItem("u-seller-1", MenuItemInput("Upma", Money(3_500L))),
+            )
+        assertEquals("shop-1-item-7", secondAdded.item.id)
+    }
+
+    @Test
+    fun addMenuItemEnforcesPerShopLimitOfFiftyItems() {
+        val initialSize = store.menuFor("shop-1")!!.size
+        assertEquals(5, initialSize)
+
+        for (i in 1..(MENU_MAX_ITEMS_PER_SHOP - initialSize)) {
+            val result = store.addMenuItem("u-seller-1", MenuItemInput("Extra Item $i", Money(1_000L)))
+            assertIs<MenuChangeResult.Changed>(result)
+        }
+        assertEquals(MENU_MAX_ITEMS_PER_SHOP, store.menuFor("shop-1")?.size)
+
+        val fiftyFirst = store.addMenuItem("u-seller-1", MenuItemInput("Overflow Item", Money(1_000L)))
+        assertEquals(MenuChangeResult.LimitReached, fiftyFirst)
     }
 }
