@@ -11,6 +11,8 @@ import io.github.harshk160.limen.core.dto.CompleteOrderRequest
 import io.github.harshk160.limen.core.dto.CreatePaymentResponse
 import io.github.harshk160.limen.core.dto.LoginRequest
 import io.github.harshk160.limen.core.dto.LoginResponse
+import io.github.harshk160.limen.core.dto.MenuItemDto
+import io.github.harshk160.limen.core.dto.MenuItemInput
 import io.github.harshk160.limen.core.dto.OrderDto
 import io.github.harshk160.limen.core.dto.OrderItemRequest
 import io.github.harshk160.limen.core.dto.PaymentDto
@@ -341,5 +343,148 @@ class LimenApiClientTest {
             ),
             seen,
         )
+    }
+
+    @Test
+    fun menuManagementEndpointsSendExpectedMethodPathJsonBodyAndHandleNoContent() = runTest {
+        val sessionStore = SessionStore()
+        sessionStore.signIn("seller-jwt", "u-seller-1", "Campus Canteen", setOf(UserRole.SELLER))
+
+        val createdDto = MenuItemDto("shop-1-item-6", "shop-1", "Test Samosa", Money(1_250L), null, true)
+        val updatedDto = MenuItemDto("shop-1-item-6", "shop-1", "Paneer Samosa", Money(2_000L), null, false)
+        val observed = mutableListOf<Triple<HttpMethod, String, String?>>()
+
+        val client =
+            buildClient(sessionStore = sessionStore) { request ->
+                assertEquals("Bearer seller-jwt", request.headers[HttpHeaders.Authorization])
+                val body = (request.body as? TextContent)?.text
+                observed += Triple(request.method, request.url.encodedPath, body)
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Post to "/shop/menu" ->
+                        respond(Json.encodeToString(createdDto), HttpStatusCode.Created, jsonHeaders)
+
+                    HttpMethod.Put to "/shop/menu/shop-1-item-6" ->
+                        respond(Json.encodeToString(updatedDto), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Delete to "/shop/menu/shop-1-item-6" ->
+                        respond(content = "", status = HttpStatusCode.NoContent)
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        assertEquals(createdDto, client.addMenuItem(MenuItemInput("Test Samosa", Money(1_250L), available = true)))
+        assertEquals(
+            updatedDto,
+            client.updateMenuItem("shop-1-item-6", MenuItemInput("Paneer Samosa", Money(2_000L), available = false)),
+        )
+        client.deleteMenuItem("shop-1-item-6")
+
+        assertEquals(
+            listOf(
+                Triple(HttpMethod.Post, "/shop/menu", """{"name":"Test Samosa","price":1250,"available":true}"""),
+                Triple(
+                    HttpMethod.Put,
+                    "/shop/menu/shop-1-item-6",
+                    """{"name":"Paneer Samosa","price":2000,"available":false}""",
+                ),
+                Triple(HttpMethod.Delete, "/shop/menu/shop-1-item-6", null),
+            ),
+            observed,
+        )
+    }
+
+    @Test
+    fun menuManagementEndpointsMapErrorsAndUnauthorizedClearsSession() = runTest {
+        val sessionStore = SessionStore()
+        sessionStore.signIn("seller-jwt", "u-seller-1", "Campus Canteen", setOf(UserRole.SELLER))
+        var postAttempt = 0
+
+        val client =
+            buildClient(sessionStore = sessionStore) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Post to "/shop/menu" -> {
+                        postAttempt += 1
+                        when (postAttempt) {
+                            1 ->
+                                respond(
+                                    Json.encodeToString(ErrorResponse("INVALID_MENU_ITEM", "Price must be between \u20B90.01 and \u20B91000.00.")),
+                                    HttpStatusCode.BadRequest,
+                                    jsonHeaders,
+                                )
+
+                            2 ->
+                                respond(
+                                    Json.encodeToString(ErrorResponse("DUPLICATE_ITEM_NAME", "This shop already has an item with that name.")),
+                                    HttpStatusCode.Conflict,
+                                    jsonHeaders,
+                                )
+
+                            else ->
+                                respond(
+                                    Json.encodeToString(ErrorResponse("MENU_LIMIT_REACHED", "A shop can have at most 50 menu items.")),
+                                    HttpStatusCode.Conflict,
+                                    jsonHeaders,
+                                )
+                        }
+                    }
+
+                    HttpMethod.Put to "/shop/menu/missing" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("NOT_FOUND", "Menu item not found")),
+                            HttpStatusCode.NotFound,
+                            jsonHeaders,
+                        )
+
+                    HttpMethod.Delete to "/shop/menu/shop-1-item-1" ->
+                        respond(
+                            Json.encodeToString(ErrorResponse("UNAUTHORIZED", "Token expired")),
+                            HttpStatusCode.Unauthorized,
+                            jsonHeaders,
+                        )
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        val invalidErr = assertFailsWith<ApiException> { client.addMenuItem(MenuItemInput("A", Money(0L))) }
+        assertEquals(400, invalidErr.statusCode)
+        assertEquals("INVALID_MENU_ITEM", invalidErr.code)
+        assertEquals("Price must be between \u20B90.01 and \u20B91000.00.", invalidErr.message)
+
+        val dupErr = assertFailsWith<ApiException> { client.addMenuItem(MenuItemInput("Veg Sandwich", Money(6_000L))) }
+        assertEquals(409, dupErr.statusCode)
+        assertEquals("DUPLICATE_ITEM_NAME", dupErr.code)
+        assertEquals("This shop already has an item with that name.", dupErr.message)
+
+        val limitErr = assertFailsWith<ApiException> { client.addMenuItem(MenuItemInput("Item 51", Money(1_000L))) }
+        assertEquals(409, limitErr.statusCode)
+        assertEquals("MENU_LIMIT_REACHED", limitErr.code)
+        assertEquals("A shop can have at most 50 menu items.", limitErr.message)
+
+        val notFoundErr =
+            assertFailsWith<ApiException> {
+                client.updateMenuItem("missing", MenuItemInput("Ghost", Money(1_000L)))
+            }
+        assertEquals(404, notFoundErr.statusCode)
+        assertEquals("NOT_FOUND", notFoundErr.code)
+
+        val expiredEvents = mutableListOf<Unit>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) { client.sessionExpired.toList(expiredEvents) }
+
+        val unauthErr = assertFailsWith<ApiException> { client.deleteMenuItem("shop-1-item-1") }
+        assertEquals(401, unauthErr.statusCode)
+        assertEquals("UNAUTHORIZED", unauthErr.code)
+        assertNull(sessionStore.session.value)
+        assertEquals(1, expiredEvents.size)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun httpClientFactoryUsesColdStartTimeouts() {
+        assertEquals(20_000L, LimenHttpClientFactory.CONNECT_TIMEOUT_MILLIS)
+        assertEquals(100_000L, LimenHttpClientFactory.REQUEST_TIMEOUT_MILLIS)
+        assertEquals(100_000L, LimenHttpClientFactory.SOCKET_TIMEOUT_MILLIS)
     }
 }
