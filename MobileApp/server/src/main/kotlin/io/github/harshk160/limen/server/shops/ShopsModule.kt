@@ -110,5 +110,9 @@ fun Application.shopsModule(shopService: ShopService) {
                 }
             }
         }
+
+        authenticate(JWT_AUTH_NAME) {
+            shopMenuRoutes(shopService)
+        }
     }
 }
