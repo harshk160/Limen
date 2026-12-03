@@ -1,0 +1,58 @@
+name: Server Container Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'MobileApp/server/**'
+      - 'MobileApp/libs/core/**'
+      - '.github/workflows/server_image.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    name: Build and Push Server Image
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-gradle
+
+      - name: Write empty local.properties
+        working-directory: MobileApp
+        run: |
+          set -euo pipefail
+          keys=$(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' local.properties.example)
+          [ -n "$keys" ] || { echo "No keys found in local.properties.example"; exit 1; }
+          : > local.properties
+          for key in $keys; do
+            printf '%s=\n' "$key" >> local.properties
+          done
+
+      - name: Build server distribution
+        working-directory: MobileApp
+        run: ./gradlew :server:installDist
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: MobileApp/server/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/harshk160/limen-server:latest
+            ghcr.io/harshk160/limen-server:${{ github.sha }}
