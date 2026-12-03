@@ -18,7 +18,7 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "io.github.harshk160.limen"
+            packageName = "Limen Shop"
             packageVersion = "1.0.0"
         }
     }
