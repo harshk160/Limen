@@ -46,6 +46,21 @@ Buyer places order ─► Shop approves/rejects (180 s) ─► Buyer pays via UP
 - Real collection needs a licensed payment arrangement (KYC, business registration); that is planned future work, not claimed here.
 - If the phone has no UPI app (for example an emulator) the app offers a clearly labeled "DEMO: simulate a successful UPI payment".
 
+## Hosted demo (fastest)
+
+No local server build is needed to try Limen. Download the prebuilt apps from the [v1.0.0-contest](https://github.com/harshk160/Limen/releases/tag/v1.0.0-contest) release and point both at the hosted backend:
+
+- **Hosted server URL:** `https://limen-server.onrender.com`
+- **Windows shop app:** download and unzip `Limen-Shop-windows-x64.zip`, then run `Limen Shop\Limen Shop.exe`. Expand **Server**, enter `https://limen-server.onrender.com`, click **Save URL**, and sign in with a shop demo account (e.g. `shop1@limen.demo` for Campus Canteen or `shop2@limen.demo` for Chai Point, password `limen-demo-1234`).
+- **Android buyer app:** install `androidApp-debug.apk` on an Android phone or emulator, enter `https://limen-server.onrender.com` in the **Server URL** field, and sign in as `buyer1@limen.demo` (password `limen-demo-1234`).
+- **Demo accounts:** see [Demo accounts](#demo-accounts-demo-data-only) below for all seeded accounts and shops.
+
+**Notes on the hosted demo:**
+- **Cold start:** the Render free instance sleeps after about 15 minutes of inactivity and the first request after idle takes roughly a minute (measured ~83 s). Open `https://limen-server.onrender.com/health` in a browser first until it returns `{"status":"ok"}`, or retry sign-in once if it wakes up slowly.
+- **Data resets:** the server uses an in-memory seeded store; orders and status changes reset whenever the instance sleeps or restarts.
+- **Shared public demo & simulated payments:** this is a shared public demo instance with simulated payment verification (`Verification mode: SIMULATED (demo)`). Use only the documented demo accounts and do not enter personal data.
+- **Unsigned Windows build:** `Limen Shop.exe` is an unsigned `jpackage` build, so Windows SmartScreen will show *"Windows protected your PC"* on first launch — click **More info** → **Run anyway**.
+
 ## Quick start (about 15 minutes after the first build)
 
 Prerequisites: **JDK 17 or newer** (Gradle downloads the exact JDK 17 toolchain on first run, so internet is needed), Git. For Android: **Android Studio** with **Android SDK Platform 37**, an emulator or a phone. If running Android Gradle tasks from the command line before opening `MobileApp` in Android Studio, either set `ANDROID_HOME` or create `MobileApp/local.properties` with `sdk.dir=<path-to-Android-SDK>` (Android Studio creates this file automatically when you open `MobileApp`). All commands run in the `MobileApp` folder. On macOS/Linux use `./gradlew` instead of `.\gradlew.bat`. The first build downloads dependencies and can take 10–20 minutes.
