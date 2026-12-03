@@ -2,6 +2,7 @@ package io.github.harshk160.limen.data.repository
 
 import io.github.harshk160.limen.core.domain.ShopStatus
 import io.github.harshk160.limen.core.dto.MenuItemDto
+import io.github.harshk160.limen.core.dto.MenuItemInput
 import io.github.harshk160.limen.core.dto.ShopDto
 import io.github.harshk160.limen.core.dto.UpdateShopStatusRequest
 import io.github.harshk160.limen.data.BackgroundExecutor
@@ -36,5 +37,21 @@ class ShopRepository(
         status: ShopStatus,
     ): Result<ShopDto> = backgroundExecutor.execute {
         Result.success(apiClient.updateShopStatus(shopId, UpdateShopStatusRequest(status)))
+    }
+
+    suspend fun addMenuItem(input: MenuItemInput): Result<MenuItemDto> = backgroundExecutor.execute {
+        Result.success(apiClient.addMenuItem(input))
+    }
+
+    suspend fun updateMenuItem(
+        itemId: String,
+        input: MenuItemInput,
+    ): Result<MenuItemDto> = backgroundExecutor.execute {
+        Result.success(apiClient.updateMenuItem(itemId, input))
+    }
+
+    suspend fun deleteMenuItem(itemId: String): Result<Unit> = backgroundExecutor.execute {
+        apiClient.deleteMenuItem(itemId)
+        Result.success(Unit)
     }
 }

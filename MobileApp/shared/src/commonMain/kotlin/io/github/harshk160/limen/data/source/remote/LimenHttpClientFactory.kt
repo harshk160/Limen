@@ -13,9 +13,10 @@ import kotlinx.serialization.json.Json
  * Deliberately installs NO Ktor Logging plugin so JWTs, login passwords, and OTPs are never logged.
  */
 object LimenHttpClientFactory {
-    private const val CONNECT_TIMEOUT_MILLIS: Long = 10_000L
-    private const val REQUEST_TIMEOUT_MILLIS: Long = 30_000L
-    private const val SOCKET_TIMEOUT_MILLIS: Long = 30_000L
+    // Hosted free-tier backend sleeps after idle and takes ~83 s on cold start.
+    internal const val CONNECT_TIMEOUT_MILLIS: Long = 20_000L
+    internal const val REQUEST_TIMEOUT_MILLIS: Long = 100_000L
+    internal const val SOCKET_TIMEOUT_MILLIS: Long = 100_000L
 
     val json: Json =
         Json {

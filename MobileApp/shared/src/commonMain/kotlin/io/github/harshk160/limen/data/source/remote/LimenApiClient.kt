@@ -7,6 +7,7 @@ import io.github.harshk160.limen.core.dto.LoginRequest
 import io.github.harshk160.limen.core.dto.LoginResponse
 import io.github.harshk160.limen.core.dto.MeResponse
 import io.github.harshk160.limen.core.dto.MenuItemDto
+import io.github.harshk160.limen.core.dto.MenuItemInput
 import io.github.harshk160.limen.core.dto.OrderDto
 import io.github.harshk160.limen.core.dto.PaymentDto
 import io.github.harshk160.limen.core.dto.PlaceOrderRequest
@@ -93,6 +94,32 @@ class LimenApiClient(
     ) {
         contentType(ContentType.Application.Json)
         setBody(request)
+    }
+
+    suspend fun addMenuItem(input: MenuItemInput): MenuItemDto = executeJson(
+        method = HttpMethod.Post,
+        path = "/shop/menu",
+    ) {
+        contentType(ContentType.Application.Json)
+        setBody(input)
+    }
+
+    suspend fun updateMenuItem(
+        itemId: String,
+        input: MenuItemInput,
+    ): MenuItemDto = executeJson(
+        method = HttpMethod.Put,
+        path = "/shop/menu/${itemId.encodeURLPathPart()}",
+    ) {
+        contentType(ContentType.Application.Json)
+        setBody(input)
+    }
+
+    suspend fun deleteMenuItem(itemId: String) {
+        executeNoContent(
+            method = HttpMethod.Delete,
+            path = "/shop/menu/${itemId.encodeURLPathPart()}",
+        )
     }
 
     // --- Buyer Orders ---
@@ -214,6 +241,33 @@ class LimenApiClient(
     ): T {
         val response = executeRaw(method, path, authenticated, configure)
         return parseOrThrow(response, authenticated)
+    }
+
+    private suspend fun executeNoContent(
+        method: HttpMethod,
+        path: String,
+        authenticated: Boolean = true,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ) {
+        val response = executeRaw(method, path, authenticated, configure)
+        if (response.status.isSuccess()) {
+            return
+        }
+        val bodyText =
+            try {
+                response.bodyAsText()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw ApiException.networkError(cause = e)
+            }
+
+        if (authenticated && response.status == HttpStatusCode.Unauthorized) {
+            sessionStore.signOut()
+            _sessionExpired.tryEmit(Unit)
+        }
+
+        throw parseErrorResponse(response.status.value, bodyText)
     }
 
     private suspend fun executeRaw(
