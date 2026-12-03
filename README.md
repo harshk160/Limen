@@ -149,4 +149,4 @@ Data is in memory and resets on restart; accounts are seeded (no registration); 
 ## Credits, licenses and AI assistance
 
 - Licensed under **Apache-2.0** (`LICENSE`). The project started from the Kotlin Foundation's **KMP Contest Starter Kit** (MIT, © 2026 Mirzamehdi Karimov & Measify Kft / KotlinFoundation) — its notice is kept in `THIRD_PARTY_LICENSES/koko-MIT.txt`. Unused starter-kit features (Firebase, ads, subscriptions) were disabled.
-- AI assistants (Gemini, ChatGPT, Claude) helped plan and write code under my specifications and reviews; design decisions and their rationale are recorded in `docs/adr`.
+- AI assistants (Claude, Gemini, ChatGPT) helped plan and write code under my specifications and reviews; design decisions and their rationale are recorded in `docs/adr`.
