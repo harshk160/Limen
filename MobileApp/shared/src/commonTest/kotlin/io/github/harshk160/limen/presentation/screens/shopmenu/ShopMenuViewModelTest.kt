@@ -310,6 +310,7 @@ class ShopMenuViewModelTest {
             postedBodies,
         )
     }
+
     @Test
     fun editPrefillsPriceStringsAndUpdatesRowOnSuccess() = runTest {
         val updatedDosa = MenuItemDto("shop-1-item-1", "shop-1", "Ghee Dosa", Money(9_550L), null, false)

@@ -201,6 +201,7 @@ class ShopMenuViewModel(
         val validatedInput =
             when (val validation = dialog.validationResult) {
                 is MenuFormValidationResult.Valid -> validation.input
+
                 is MenuFormValidationResult.Invalid -> {
                     _uiState.update { state ->
                         val activeDialog = state.itemDialog ?: return@update state
