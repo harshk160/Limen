@@ -1,0 +1,23 @@
+# Best-effort keep-alive for the free Render instance while judges try the apps.
+# GitHub may delay scheduled runs. Disable this workflow when the contest is over.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /health
+        run: |
+          curl --fail --silent --show-error --max-time 150 --retry 2 --retry-delay 20 -o /dev/null -w "HTTP %{http_code}\n" https://limen-server.onrender.com/health
