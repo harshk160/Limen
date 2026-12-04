@@ -193,7 +193,11 @@ class BuyerLoginViewModel(
                     val isNetworkError = apiError?.code == ApiException.CODE_NETWORK_ERROR
                     val loginError =
                         if (isNetworkError) {
-                            BuyerLoginError.NetworkUnreachable(endpointStore.currentBaseUrl())
+                            val currentUrl = endpointStore.currentBaseUrl()
+                            BuyerLoginError.NetworkUnreachable(
+                                serverUrl = currentUrl,
+                                hosted = currentUrl.startsWith("https://", ignoreCase = true),
+                            )
                         } else {
                             BuyerLoginError.ServerMessage(
                                 apiError?.message ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE,

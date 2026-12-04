@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlin.reflect.KClass
 import kotlin.test.AfterTest
@@ -44,6 +45,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -362,5 +364,94 @@ class ShopLoginViewModelTest {
         advanceTimeBy(ShopLoginViewModel.WAKING_UP_DELAY_MILLIS * 2)
         runCurrent()
         assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+    }
+
+    @Test
+    fun networkErrorWithHttpsUrlUsesHostedErrorClearsWakingUpAndOmitsCredentials() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val secretPassword = "shop-secret-https-pass"
+        val hostedUrl = "https://limen-server.onrender.com"
+        val fixture =
+            createFixture {
+                gate.await()
+                throw IOException("Request timed out")
+            }
+
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.ServerUrlChanged(hostedUrl))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.EmailChanged("shop1@limen.demo"))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.PasswordChanged(secretPassword))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.Submit)
+        runCurrent()
+
+        advanceTimeBy(ShopLoginViewModel.WAKING_UP_DELAY_MILLIS)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        val state = fixture.viewModel.uiState.value
+        assertFalse(state.isAuthenticated)
+        assertFalse(state.isLoading)
+        assertFalse(state.showWakingUpMessage)
+
+        val networkError = assertIs<ShopLoginError.NetworkUnreachable>(state.error)
+        assertEquals(hostedUrl, networkError.serverUrl)
+        assertTrue(networkError.hosted)
+        assertFalse(networkError.toString().contains("shop1@limen.demo"))
+        assertFalse(networkError.toString().contains(secretPassword))
+        assertTrue(TestCapturingLogger.messages.none { it.contains(secretPassword) })
+    }
+
+    @Test
+    fun networkErrorWithHttpUrlUsesLocalErrorWithUrlAndOmitsCredentials() = runTest {
+        val secretPassword = "shop-secret-local-pass"
+        val localUrl = "http://localhost:9"
+        val fixture =
+            createFixture {
+                throw IOException("Connection refused")
+            }
+
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.ServerUrlChanged(localUrl))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.EmailChanged("shop1@limen.demo"))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.PasswordChanged(secretPassword))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.Submit)
+        advanceUntilIdle()
+
+        val state = fixture.viewModel.uiState.value
+        assertFalse(state.isAuthenticated)
+        assertFalse(state.isLoading)
+        assertFalse(state.showWakingUpMessage)
+        assertTrue(state.isServerSectionExpanded)
+
+        val networkError = assertIs<ShopLoginError.NetworkUnreachable>(state.error)
+        assertEquals(localUrl, networkError.serverUrl)
+        assertFalse(networkError.hosted)
+        assertFalse(networkError.toString().contains("shop1@limen.demo"))
+        assertFalse(networkError.toString().contains(secretPassword))
+        assertTrue(TestCapturingLogger.messages.none { it.contains(secretPassword) })
+    }
+
+    @Test
+    fun nonNetworkServerErrorOnHttpsUrlRemainsUnchanged() = runTest {
+        val fixture =
+            createFixture {
+                respond(
+                    content = Json.encodeToString(ErrorResponse("INVALID_CREDENTIALS", "Invalid email or password")),
+                    status = HttpStatusCode.Unauthorized,
+                    headers = jsonHeaders,
+                )
+            }
+
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.ServerUrlChanged("https://limen-server.onrender.com"))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.EmailChanged("shop1@limen.demo"))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.PasswordChanged("wrong"))
+        fixture.viewModel.onUiEvent(ShopLoginUiEvent.Submit)
+        advanceUntilIdle()
+
+        val state = fixture.viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertFalse(state.showWakingUpMessage)
+        assertEquals(ShopLoginError.ServerMessage("Invalid email or password"), state.error)
     }
 }

@@ -57,6 +57,7 @@ import io.github.harshk160.limen.generated.resources.buyer_login_error_not_buyer
 import io.github.harshk160.limen.generated.resources.buyer_login_footer_demo_accounts
 import io.github.harshk160.limen.generated.resources.buyer_login_subtitle
 import io.github.harshk160.limen.generated.resources.buyer_login_title
+import io.github.harshk160.limen.generated.resources.login_error_network_hosted
 import io.github.harshk160.limen.generated.resources.login_waking_up_server
 import io.github.harshk160.limen.generated.resources.shop_login_email_label
 import io.github.harshk160.limen.generated.resources.shop_login_error_blank_credentials
@@ -375,7 +376,11 @@ private fun resolveBuyerLoginErrorText(error: BuyerLoginError): String = when (e
     BuyerLoginError.SessionExpired -> stringResource(Res.string.shop_login_error_session_expired)
 
     is BuyerLoginError.NetworkUnreachable ->
-        stringResource(Res.string.buyer_login_error_network_hint, error.serverUrl)
+        if (error.hosted) {
+            stringResource(Res.string.login_error_network_hosted)
+        } else {
+            stringResource(Res.string.buyer_login_error_network_hint, error.serverUrl)
+        }
 
     is BuyerLoginError.ServerMessage -> error.message
 }
