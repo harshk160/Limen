@@ -200,6 +200,7 @@ fun ShopMenuTab(
         )
     }
 }
+
 @Composable
 private fun ShopMenuHeaderBar(
     uiState: ShopMenuUiState,
@@ -608,7 +609,9 @@ private fun resolveValidationErrorText(error: MenuFormValidationError): String =
     is MenuFormValidationError.Core ->
         when (error.error) {
             MenuValidationError.NameBlank -> stringResource(Res.string.shop_menu_error_name_blank)
+
             MenuValidationError.NameTooLong -> stringResource(Res.string.shop_menu_error_name_too_long)
+
             MenuValidationError.NameHasControlCharacters ->
                 stringResource(Res.string.shop_menu_error_name_control_chars)
 
