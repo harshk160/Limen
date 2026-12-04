@@ -6,6 +6,8 @@ import io.github.harshk160.limen.core.domain.UserRole
 import io.github.harshk160.limen.data.repository.AuthRepository
 import io.github.harshk160.limen.data.source.remote.ApiException
 import io.github.harshk160.limen.data.source.remote.ServerEndpointStore
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +20,12 @@ class BuyerLoginViewModel(
     private val authRepository: AuthRepository,
     private val endpointStore: ServerEndpointStore,
     initialSessionExpired: Boolean = false,
+    private val wakingUpDelayMillis: Long = WAKING_UP_DELAY_MILLIS,
 ) : ViewModel() {
+    companion object {
+        const val WAKING_UP_DELAY_MILLIS: Long = 6_000L
+    }
+
     private val _uiState =
         MutableStateFlow(
             BuyerLoginUiState(
@@ -28,12 +35,16 @@ class BuyerLoginViewModel(
         )
     val uiState: StateFlow<BuyerLoginUiState> = _uiState.asStateFlow()
 
+    private var wakingUpTimerJob: Job? = null
+
     init {
         authRepository.sessionExpired
             .onEach {
+                cancelWakingUpTimer()
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
+                        showWakingUpMessage = false,
                         isAuthenticated = false,
                         error = BuyerLoginError.SessionExpired,
                     )
@@ -112,6 +123,22 @@ class BuyerLoginViewModel(
         )
     }
 
+    private fun startWakingUpTimer() {
+        wakingUpTimerJob?.cancel()
+        wakingUpTimerJob =
+            viewModelScope.launch {
+                delay(wakingUpDelayMillis)
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(showWakingUpMessage = true) }
+                }
+            }
+    }
+
+    private fun cancelWakingUpTimer() {
+        wakingUpTimerJob?.cancel()
+        wakingUpTimerJob = null
+    }
+
     private fun submitLogin() {
         val current = _uiState.value
         if (current.isLoading) return
@@ -127,10 +154,16 @@ class BuyerLoginViewModel(
             return
         }
 
-        _uiState.update { it.copy(isLoading = true, error = null) }
+        _uiState.update { it.copy(isLoading = true, showWakingUpMessage = false, error = null) }
+        startWakingUpTimer()
 
         viewModelScope.launch {
-            val result = authRepository.login(email = email, password = password)
+            val result =
+                try {
+                    authRepository.login(email = email, password = password)
+                } finally {
+                    cancelWakingUpTimer()
+                }
             result.fold(
                 onSuccess = { session ->
                     if (UserRole.BUYER !in session.roles) {
@@ -138,6 +171,7 @@ class BuyerLoginViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                showWakingUpMessage = false,
                                 isAuthenticated = false,
                                 error = BuyerLoginError.BuyerRoleRequired,
                             )
@@ -146,6 +180,7 @@ class BuyerLoginViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                showWakingUpMessage = false,
                                 password = "",
                                 error = null,
                                 isAuthenticated = true,
@@ -167,6 +202,7 @@ class BuyerLoginViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            showWakingUpMessage = false,
                             isAuthenticated = false,
                             isServerSectionExpanded = if (isNetworkError) true else it.isServerSectionExpanded,
                             error = loginError,
@@ -175,5 +211,10 @@ class BuyerLoginViewModel(
                 },
             )
         }
+    }
+
+    override fun onCleared() {
+        cancelWakingUpTimer()
+        super.onCleared()
     }
 }

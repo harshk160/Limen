@@ -50,6 +50,7 @@ import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.btn_hide
 import io.github.harshk160.limen.generated.resources.btn_show
+import io.github.harshk160.limen.generated.resources.login_waking_up_server
 import io.github.harshk160.limen.generated.resources.shop_login_email_label
 import io.github.harshk160.limen.generated.resources.shop_login_error_blank_credentials
 import io.github.harshk160.limen.generated.resources.shop_login_error_not_seller
@@ -188,29 +189,44 @@ fun ShopLoginScreen(
                         modifier = Modifier.fillMaxWidth().then(submitOnEnterModifier),
                     )
 
-                    Button(
-                        onClick = { onUiEvent(ShopLoginUiEvent.Submit) },
-                        enabled = !uiState.isLoading,
-                        shape = RoundedCornerShape(10.dp),
-                        colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primary,
-                            contentColor = AppTheme.colors.onPrimary,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (uiState.isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = AppTheme.colors.onPrimary,
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(text = stringResource(Res.string.shop_login_signing_in))
-                        } else {
+                        Button(
+                            onClick = { onUiEvent(ShopLoginUiEvent.Submit) },
+                            enabled = !uiState.isLoading,
+                            shape = RoundedCornerShape(10.dp),
+                            colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = AppTheme.colors.primary,
+                                contentColor = AppTheme.colors.onPrimary,
+                            ),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            if (uiState.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = AppTheme.colors.onPrimary,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(text = stringResource(Res.string.shop_login_signing_in))
+                            } else {
+                                Text(
+                                    text = stringResource(Res.string.shop_login_sign_in),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = uiState.isLoading && uiState.showWakingUpMessage) {
                             Text(
-                                text = stringResource(Res.string.shop_login_sign_in),
-                                fontWeight = FontWeight.SemiBold,
+                                text = stringResource(Res.string.login_waking_up_server),
+                                style = AppTheme.typography.bodySmall,
+                                color = AppTheme.colors.text.secondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }

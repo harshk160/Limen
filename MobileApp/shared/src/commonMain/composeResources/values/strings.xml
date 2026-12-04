@@ -447,4 +447,7 @@
     <string name="shop_dashboard_demo_banner">DEMO — payment verification is simulated</string>
     <string name="buyer_login_error_network_hint">Can't reach the server at %1$s. Check that the server is running, that your phone and PC are on the same Wi-Fi, and the Server URL below.</string>
 
+    <!-- Cold-start waking-up notice on both logins (Session H2) -->
+    <string name="login_waking_up_server">Waking up the server… free hosting can take about a minute.</string>
+
 </resources>
