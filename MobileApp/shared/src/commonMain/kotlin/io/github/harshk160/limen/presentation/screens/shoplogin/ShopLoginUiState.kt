@@ -15,9 +15,15 @@ data class ShopLoginUiState(
     val serverUrlError: String? = null,
     val isServerUrlSaved: Boolean = false,
     val isLoading: Boolean = false,
+    val showWakingUpMessage: Boolean = false,
     val error: ShopLoginError? = null,
     val isAuthenticated: Boolean = false,
-)
+) {
+    override fun toString(): String = "ShopLoginUiState(email=$email, password=<redacted>, serverUrl=$serverUrl, " +
+        "isServerSectionExpanded=$isServerSectionExpanded, serverUrlError=$serverUrlError, " +
+        "isServerUrlSaved=$isServerUrlSaved, isLoading=$isLoading, " +
+        "showWakingUpMessage=$showWakingUpMessage, error=$error, isAuthenticated=$isAuthenticated)"
+}
 
 sealed interface ShopLoginUiEvent {
     data class EmailChanged(val email: String) : ShopLoginUiEvent

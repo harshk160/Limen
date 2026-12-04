@@ -25,13 +25,16 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.io.IOException
@@ -145,6 +148,7 @@ class BuyerLoginViewModelTest {
 
         assertTrue(fixture.viewModel.uiState.value.isAuthenticated)
         assertFalse(fixture.viewModel.uiState.value.isLoading)
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
         assertNull(fixture.viewModel.uiState.value.error)
         assertEquals("", fixture.viewModel.uiState.value.password)
         assertEquals("u-buyer-1", fixture.sessionStore.session.value?.userId)
@@ -276,5 +280,115 @@ class BuyerLoginViewModelTest {
         assertFalse(networkError.toString().contains("buyer1@limen.demo"))
         assertFalse(networkError.toString().contains(secretPassword))
         assertTrue(TestCapturingLogger.messages.none { it.contains(secretPassword) })
+    }
+
+    @Test
+    fun wakingUpMessageAppearsAtSixSecondsClearsOnFailureAndRestartsFreshOnSecondAttempt() = runTest {
+        val firstGate = CompletableDeferred<Unit>()
+        val secondGate = CompletableDeferred<Unit>()
+        var attempt = 0
+
+        val fixture =
+            createFixture {
+                attempt += 1
+                if (attempt == 1) {
+                    firstGate.await()
+                    throw IOException("Temporary timeout")
+                } else {
+                    secondGate.await()
+                    respond(
+                        content =
+                        Json.encodeToString(
+                            LoginResponse(
+                                token = "buyer-jwt-2",
+                                userId = "u-buyer-1",
+                                displayName = "Buyer One",
+                                roles = setOf(UserRole.BUYER),
+                            ),
+                        ),
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders,
+                    )
+                }
+            }
+
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.EmailChanged("buyer1@limen.demo"))
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.PasswordChanged("demo-pass"))
+
+        // Attempt 1: hidden before 6 s, visible at 6 s, cleared on failure
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.Submit)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.isLoading)
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        advanceTimeBy(BuyerLoginViewModel.WAKING_UP_DELAY_MILLIS - 1L)
+        runCurrent()
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        firstGate.complete(Unit)
+        runCurrent()
+        assertFalse(fixture.viewModel.uiState.value.isLoading)
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        // Attempt 2: fresh 6 s timer, cleared on success
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.Submit)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.isLoading)
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        advanceTimeBy(BuyerLoginViewModel.WAKING_UP_DELAY_MILLIS - 1L)
+        runCurrent()
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        secondGate.complete(Unit)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.isAuthenticated)
+        assertFalse(fixture.viewModel.uiState.value.isLoading)
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+    }
+
+    @Test
+    fun wakingUpMessageNeverAppearsWhenSignInFinishesBeforeSixSeconds() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val fixture =
+            createFixture {
+                gate.await()
+                respond(
+                    content =
+                    Json.encodeToString(
+                        LoginResponse(
+                            token = "buyer-jwt-fast",
+                            userId = "u-buyer-1",
+                            displayName = "Buyer One",
+                            roles = setOf(UserRole.BUYER),
+                        ),
+                    ),
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders,
+                )
+            }
+
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.EmailChanged("buyer1@limen.demo"))
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.PasswordChanged("demo-pass"))
+        fixture.viewModel.onUiEvent(BuyerLoginUiEvent.Submit)
+        runCurrent()
+
+        advanceTimeBy(2_000L)
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(fixture.viewModel.uiState.value.isAuthenticated)
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
+
+        advanceTimeBy(BuyerLoginViewModel.WAKING_UP_DELAY_MILLIS * 2)
+        runCurrent()
+        assertFalse(fixture.viewModel.uiState.value.showWakingUpMessage)
     }
 }
