@@ -481,4 +481,8 @@
     <string name="shop_menu_delete_back">Back</string>
     <string name="shop_menu_delete_confirm">Delete</string>
 
+    <!-- Hosted-aware network error wording on both logins (Session H3) -->
+    <string name="login_error_network_hosted">The server didn't answer in time. Free hosting can take a few minutes to wake up. Wait a minute and try again.</string>
+    <string name="shop_login_error_network_local">Can't reach the server at %1$s. Check that the server is running and the Server URL below.</string>
+
 </resources>

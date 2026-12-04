@@ -4,7 +4,7 @@ sealed interface BuyerLoginError {
     data object BlankCredentials : BuyerLoginError
     data object BuyerRoleRequired : BuyerLoginError
     data object SessionExpired : BuyerLoginError
-    data class NetworkUnreachable(val serverUrl: String) : BuyerLoginError
+    data class NetworkUnreachable(val serverUrl: String, val hosted: Boolean) : BuyerLoginError
     data class ServerMessage(val message: String) : BuyerLoginError
 }
 

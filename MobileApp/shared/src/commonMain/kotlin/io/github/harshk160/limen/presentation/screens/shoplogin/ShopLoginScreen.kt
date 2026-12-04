@@ -50,9 +50,11 @@ import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.btn_hide
 import io.github.harshk160.limen.generated.resources.btn_show
+import io.github.harshk160.limen.generated.resources.login_error_network_hosted
 import io.github.harshk160.limen.generated.resources.login_waking_up_server
 import io.github.harshk160.limen.generated.resources.shop_login_email_label
 import io.github.harshk160.limen.generated.resources.shop_login_error_blank_credentials
+import io.github.harshk160.limen.generated.resources.shop_login_error_network_local
 import io.github.harshk160.limen.generated.resources.shop_login_error_not_seller
 import io.github.harshk160.limen.generated.resources.shop_login_error_session_expired
 import io.github.harshk160.limen.generated.resources.shop_login_footer_payments_android_only
@@ -360,8 +362,18 @@ private fun ServerEndpointSection(
 @Composable
 private fun resolveErrorText(error: ShopLoginError): String = when (error) {
     ShopLoginError.BlankCredentials -> stringResource(Res.string.shop_login_error_blank_credentials)
+
     ShopLoginError.SellerRoleRequired -> stringResource(Res.string.shop_login_error_not_seller)
+
     ShopLoginError.SessionExpired -> stringResource(Res.string.shop_login_error_session_expired)
+
+    is ShopLoginError.NetworkUnreachable ->
+        if (error.hosted) {
+            stringResource(Res.string.login_error_network_hosted)
+        } else {
+            stringResource(Res.string.shop_login_error_network_local, error.serverUrl)
+        }
+
     is ShopLoginError.ServerMessage -> error.message
 }
 

@@ -189,15 +189,27 @@ class ShopLoginViewModel(
                     }
                 },
                 onFailure = { throwable ->
-                    val safeMessage =
-                        (throwable as? ApiException)?.message
-                            ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE
+                    val apiError = throwable as? ApiException
+                    val isNetworkError = apiError?.code == ApiException.CODE_NETWORK_ERROR
+                    val loginError =
+                        if (isNetworkError) {
+                            val currentUrl = endpointStore.currentBaseUrl()
+                            ShopLoginError.NetworkUnreachable(
+                                serverUrl = currentUrl,
+                                hosted = currentUrl.startsWith("https://", ignoreCase = true),
+                            )
+                        } else {
+                            ShopLoginError.ServerMessage(
+                                apiError?.message ?: ApiException.DEFAULT_UNEXPECTED_MESSAGE,
+                            )
+                        }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             showWakingUpMessage = false,
                             isAuthenticated = false,
-                            error = ShopLoginError.ServerMessage(safeMessage),
+                            isServerSectionExpanded = if (isNetworkError) true else it.isServerSectionExpanded,
+                            error = loginError,
                         )
                     }
                 },

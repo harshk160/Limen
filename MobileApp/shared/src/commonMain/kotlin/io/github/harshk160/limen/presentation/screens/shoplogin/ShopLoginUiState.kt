@@ -4,6 +4,7 @@ sealed interface ShopLoginError {
     data object BlankCredentials : ShopLoginError
     data object SellerRoleRequired : ShopLoginError
     data object SessionExpired : ShopLoginError
+    data class NetworkUnreachable(val serverUrl: String, val hosted: Boolean) : ShopLoginError
     data class ServerMessage(val message: String) : ShopLoginError
 }
 
