@@ -1262,4 +1262,62 @@ class ShopDashboardViewModelTest {
         runCurrent()
         assertEquals(2, settlementFetchCount)
     }
+
+    @Test
+    fun menuTabSelectionKeepsPollingAlertsBannerAndOrdersBadgeActive() = runTest {
+        val alert = RecordingNewOrderAlert()
+        val incomingOne = sampleOrder("ord-menu-111111", OrderStatus.CREATED, 100L)
+        val incomingTwo = sampleOrder("ord-menu-222222", OrderStatus.CREATED, 200L)
+        val nonCreated = sampleOrder("ord-menu-333333", OrderStatus.PREPARING, 300L)
+        val currentOrders = mutableMapOf<String, OrderDto>(nonCreated.id to nonCreated)
+
+        val (vm, store) =
+            createManagedViewModel(newOrderAlert = alert) { request ->
+                when (request.method to request.url.encodedPath) {
+                    HttpMethod.Get to "/me/shop" ->
+                        respond(Json.encodeToString(defaultShop), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Get to "/shop/orders" ->
+                        respond(Json.encodeToString(currentOrders.values.toList()), HttpStatusCode.OK, jsonHeaders)
+
+                    HttpMethod.Post to "/shop/orders/${incomingOne.id}/approve" -> {
+                        val approved = sampleOrder(incomingOne.id, OrderStatus.APPROVED, 400L)
+                        currentOrders[incomingOne.id] = approved
+                        respond(Json.encodeToString(approved), HttpStatusCode.OK, jsonHeaders)
+                    }
+
+                    else -> error("Unexpected request: ${request.method} ${request.url.encodedPath}")
+                }
+            }
+
+        runCurrent()
+        assertEquals(ShopDashboardTab.ORDERS, vm.uiState.value.selectedTab)
+        assertEquals(0, vm.uiState.value.pendingApprovalCount)
+        assertEquals(0, alert.playCount)
+
+        // Switch to Menu tab -> polling, alerts, banner, and Orders badge continue
+        vm.onUiEvent(ShopDashboardUiEvent.SelectTab(ShopDashboardTab.MENU))
+        assertEquals(ShopDashboardTab.MENU, vm.uiState.value.selectedTab)
+
+        currentOrders[incomingOne.id] = incomingOne
+        currentOrders[incomingTwo.id] = incomingTwo
+        advanceTimeBy(ShopDashboardViewModel.DEFAULT_POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        assertEquals(ShopDashboardTab.MENU, vm.uiState.value.selectedTab)
+        assertEquals(2, vm.uiState.value.pendingApprovalCount)
+        assertEquals(1, alert.playCount)
+        assertEquals(
+            listOf(incomingOne.id, incomingTwo.id),
+            vm.uiState.value.newOrderBanners.map { it.orderId },
+        )
+
+        // Switch back to Orders tab and approve one -> badge drops from 2 to 1
+        vm.onUiEvent(ShopDashboardUiEvent.SelectTab(ShopDashboardTab.ORDERS))
+        vm.onUiEvent(ShopDashboardUiEvent.ApproveOrder(incomingOne.id))
+        runCurrent()
+        assertEquals(1, vm.uiState.value.pendingApprovalCount)
+
+        store.clear()
+    }
 }

@@ -75,6 +75,7 @@ import io.github.harshk160.limen.presentation.screens.shoplist.ShopListScreen
 import io.github.harshk160.limen.presentation.screens.shoplist.ShopListViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginScreen
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
+import io.github.harshk160.limen.presentation.screens.shopmenu.ShopMenuViewModel
 import io.github.harshk160.limen.presentation.screens.signin.SignInScreen
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsScreen
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsViewModel
@@ -365,8 +366,10 @@ private fun ShopNavigation() {
 
                 entry<ShopDashboardScreenRoute> {
                     val viewModel = koinViewModel<ShopDashboardViewModel>()
+                    val menuViewModel = koinViewModel<ShopMenuViewModel>()
                     ShopDashboardScreen(
                         viewModel = viewModel,
+                        menuViewModel = menuViewModel,
                         onLoggedOut = { replaceRoot(ShopLoginScreenRoute()) },
                     )
                 }

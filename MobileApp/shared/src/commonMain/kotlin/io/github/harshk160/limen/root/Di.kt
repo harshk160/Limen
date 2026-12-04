@@ -44,6 +44,7 @@ import io.github.harshk160.limen.presentation.screens.shopdashboard.ShopDashboar
 import io.github.harshk160.limen.presentation.screens.shopdetail.ShopDetailViewModel
 import io.github.harshk160.limen.presentation.screens.shoplist.ShopListViewModel
 import io.github.harshk160.limen.presentation.screens.shoplogin.ShopLoginViewModel
+import io.github.harshk160.limen.presentation.screens.shopmenu.ShopMenuViewModel
 import io.github.harshk160.limen.presentation.screens.subscriptions.SubscriptionsViewModel
 import io.github.harshk160.limen.subscription.api.MockSubscriptionProvider
 import io.github.harshk160.limen.subscription.api.NoOpSubscriptionProviderUi
@@ -200,6 +201,12 @@ private val presentationModule = module {
             shopRepository = get(),
             orderRepository = get(),
             newOrderAlert = get(),
+        )
+    }
+
+    viewModel {
+        ShopMenuViewModel(
+            shopRepository = get(),
         )
     }
 

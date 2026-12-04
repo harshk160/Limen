@@ -3,6 +3,7 @@ package io.github.harshk160.limen.presentation.screens.shopdashboard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,6 +116,8 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_recent_title
 import io.github.harshk160.limen.generated.resources.shop_dashboard_sound_off
 import io.github.harshk160.limen.generated.resources.shop_dashboard_sound_on
 import io.github.harshk160.limen.generated.resources.shop_dashboard_status_label
+import io.github.harshk160.limen.generated.resources.shop_dashboard_tab_menu
+import io.github.harshk160.limen.generated.resources.shop_dashboard_tab_orders
 import io.github.harshk160.limen.generated.resources.shop_dashboard_you_receive
 import io.github.harshk160.limen.generated.resources.shop_login_title
 import io.github.harshk160.limen.generated.resources.shop_otp_dialog_close
@@ -126,6 +129,10 @@ import io.github.harshk160.limen.generated.resources.shop_otp_field_label
 import io.github.harshk160.limen.generated.resources.shop_status_accepting
 import io.github.harshk160.limen.generated.resources.shop_status_paused
 import io.github.harshk160.limen.generated.resources.shop_status_rush
+import io.github.harshk160.limen.presentation.screens.shopmenu.ShopMenuTab
+import io.github.harshk160.limen.presentation.screens.shopmenu.ShopMenuUiEvent
+import io.github.harshk160.limen.presentation.screens.shopmenu.ShopMenuUiState
+import io.github.harshk160.limen.presentation.screens.shopmenu.ShopMenuViewModel
 import io.github.harshk160.limen.presentation.util.OrderCountdown
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
@@ -138,15 +145,23 @@ private const val BOARD_COLUMN_COUNT: Int = 5
 @Composable
 fun ShopDashboardScreen(
     viewModel: ShopDashboardViewModel,
+    menuViewModel: ShopMenuViewModel,
     onLoggedOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val menuUiState by menuViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.isLoggedOut) {
         if (uiState.isLoggedOut) {
             viewModel.onLogoutHandled()
             onLoggedOut()
+        }
+    }
+
+    LaunchedEffect(uiState.selectedTab) {
+        if (uiState.selectedTab == ShopDashboardTab.MENU) {
+            menuViewModel.onUiEvent(ShopMenuUiEvent.EnsureLoaded)
         }
     }
 
@@ -173,6 +188,8 @@ fun ShopDashboardScreen(
         uiState = uiState,
         elapsedSincePollMillis = elapsedSincePollMillis,
         onUiEvent = viewModel::onUiEvent,
+        menuUiState = menuUiState,
+        onMenuUiEvent = menuViewModel::onUiEvent,
         modifier = modifier,
     )
 }
@@ -182,6 +199,8 @@ fun ShopDashboardScreen(
     uiState: ShopDashboardUiState,
     elapsedSincePollMillis: Long,
     onUiEvent: (ShopDashboardUiEvent) -> Unit,
+    menuUiState: ShopMenuUiState = ShopMenuUiState(),
+    onMenuUiEvent: (ShopMenuUiEvent) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -227,48 +246,68 @@ fun ShopDashboardScreen(
             )
         }
 
-        uiState.actionMessage?.let { message ->
-            DashboardBanner(
-                text = resolveDashboardMessage(message),
-                onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissActionMessage) },
-            )
-        }
+        ShopDashboardTabBar(
+            selectedTab = uiState.selectedTab,
+            pendingApprovalCount = uiState.pendingApprovalCount,
+            onSelectTab = { onUiEvent(ShopDashboardUiEvent.SelectTab(it)) },
+        )
 
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CircularProgressIndicator(color = AppTheme.colors.primary)
-                    Text(
-                        text = stringResource(Res.string.shop_dashboard_loading),
-                        style = AppTheme.typography.bodyMedium,
-                        color = AppTheme.colors.text.secondary,
+        Divider()
+
+        when (uiState.selectedTab) {
+            ShopDashboardTab.ORDERS -> {
+                uiState.actionMessage?.let { message ->
+                    DashboardBanner(
+                        text = resolveDashboardMessage(message),
+                        onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissActionMessage) },
+                    )
+                }
+
+                if (uiState.isLoading) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator(color = AppTheme.colors.primary)
+                            Text(
+                                text = stringResource(Res.string.shop_dashboard_loading),
+                                style = AppTheme.typography.bodyMedium,
+                                color = AppTheme.colors.text.secondary,
+                            )
+                        }
+                    }
+                } else {
+                    OrderBoardColumns(
+                        groupedOrders = uiState.groupedOrders,
+                        busyOrderIds = uiState.busyOrderIds,
+                        newOrderChipIds = uiState.newOrderChipIds,
+                        elapsedSincePollMillis = elapsedSincePollMillis,
+                        onUiEvent = onUiEvent,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+
+                    Divider()
+
+                    RecentOrdersSection(
+                        recentOrders = uiState.groupedOrders.recentOrders,
+                        isExpanded = uiState.isRecentExpanded,
+                        elapsedSincePollMillis = elapsedSincePollMillis,
+                        onToggleExpanded = { onUiEvent(ShopDashboardUiEvent.ToggleRecentSection) },
                     )
                 }
             }
-        } else {
-            OrderBoardColumns(
-                groupedOrders = uiState.groupedOrders,
-                busyOrderIds = uiState.busyOrderIds,
-                newOrderChipIds = uiState.newOrderChipIds,
-                elapsedSincePollMillis = elapsedSincePollMillis,
-                onUiEvent = onUiEvent,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
 
-            Divider()
-
-            RecentOrdersSection(
-                recentOrders = uiState.groupedOrders.recentOrders,
-                isExpanded = uiState.isRecentExpanded,
-                elapsedSincePollMillis = elapsedSincePollMillis,
-                onToggleExpanded = { onUiEvent(ShopDashboardUiEvent.ToggleRecentSection) },
-            )
+            ShopDashboardTab.MENU -> {
+                ShopMenuTab(
+                    uiState = menuUiState,
+                    onUiEvent = onMenuUiEvent,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
         }
     }
 
@@ -285,6 +324,84 @@ fun ShopDashboardScreen(
             onOtpChange = { onUiEvent(ShopDashboardUiEvent.OtpInputChanged(it)) },
             onSubmit = { onUiEvent(ShopDashboardUiEvent.SubmitOtp) },
             onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissOtpDialog) },
+        )
+    }
+}
+
+@Composable
+private fun ShopDashboardTabBar(
+    selectedTab: ShopDashboardTab,
+    pendingApprovalCount: Int,
+    onSelectTab: (ShopDashboardTab) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = AppTheme.colors.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DashboardTabItem(
+                label = stringResource(Res.string.shop_dashboard_tab_orders),
+                badgeCount = pendingApprovalCount,
+                selected = selectedTab == ShopDashboardTab.ORDERS,
+                onClick = { onSelectTab(ShopDashboardTab.ORDERS) },
+            )
+            DashboardTabItem(
+                label = stringResource(Res.string.shop_dashboard_tab_menu),
+                badgeCount = 0,
+                selected = selectedTab == ShopDashboardTab.MENU,
+                onClick = { onSelectTab(ShopDashboardTab.MENU) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardTabItem(
+    label: String,
+    badgeCount: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = label,
+                style = AppTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) AppTheme.colors.primary else AppTheme.colors.text.secondary,
+            )
+            if (badgeCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AppTheme.colors.primary,
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        style = AppTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AppTheme.colors.onPrimary,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier =
+            Modifier
+                .width(56.dp)
+                .height(2.dp)
+                .background(if (selected) AppTheme.colors.primary else AppTheme.colors.surfaceContainer),
         )
     }
 }

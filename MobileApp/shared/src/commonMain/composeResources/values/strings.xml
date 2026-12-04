@@ -450,4 +450,35 @@
     <!-- Cold-start waking-up notice on both logins (Session H2) -->
     <string name="login_waking_up_server">Waking up the server… free hosting can take about a minute.</string>
 
+    <!-- Shop Dashboard tabs & Menu management (Session H2) -->
+    <string name="shop_dashboard_tab_orders">Orders</string>
+    <string name="shop_dashboard_tab_menu">Menu</string>
+    <string name="shop_menu_title">Menu</string>
+    <string name="shop_menu_refresh">Refresh</string>
+    <string name="shop_menu_add_item">Add item</string>
+    <string name="shop_menu_loading">Loading menu…</string>
+    <string name="shop_menu_retry">Retry</string>
+    <string name="shop_menu_empty">Your menu is empty. Add your first item.</string>
+    <string name="shop_menu_available">Available</string>
+    <string name="shop_menu_edit">Edit</string>
+    <string name="shop_menu_delete">Delete</string>
+    <string name="shop_menu_limit_helper">A shop can have at most 50 menu items.</string>
+    <string name="shop_menu_item_not_found">This item no longer exists.</string>
+    <string name="shop_menu_dialog_add_title">Add menu item</string>
+    <string name="shop_menu_dialog_edit_title">Edit menu item</string>
+    <string name="shop_menu_field_name">Name</string>
+    <string name="shop_menu_name_counter">%1$d / %2$d</string>
+    <string name="shop_menu_field_price">Price (₹)</string>
+    <string name="shop_menu_dialog_save">Save</string>
+    <string name="shop_menu_dialog_cancel">Cancel</string>
+    <string name="shop_menu_error_price_format">Enter a price like 80 or 80.50.</string>
+    <string name="shop_menu_error_name_blank">Item name is required.</string>
+    <string name="shop_menu_error_name_too_long">Item name must be at most 60 characters.</string>
+    <string name="shop_menu_error_name_control_chars">Item name contains invalid characters.</string>
+    <string name="shop_menu_error_price_range">Price must be between ₹0.01 and ₹1000.00.</string>
+    <string name="shop_menu_delete_title">Delete menu item</string>
+    <string name="shop_menu_delete_message">Delete %1$s? Customers won't be able to order it. Orders already placed are not affected.</string>
+    <string name="shop_menu_delete_back">Back</string>
+    <string name="shop_menu_delete_confirm">Delete</string>
+
 </resources>
