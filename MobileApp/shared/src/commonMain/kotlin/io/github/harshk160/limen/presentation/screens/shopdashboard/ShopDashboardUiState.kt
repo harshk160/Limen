@@ -124,7 +124,13 @@ data class OtpDialogUiState(
         "otpInput=<redacted>, isSubmitting=$isSubmitting, isLocked=$isLocked, error=$error)"
 }
 
+enum class ShopDashboardTab {
+    ORDERS,
+    MENU,
+}
+
 data class ShopDashboardUiState(
+    val selectedTab: ShopDashboardTab = ShopDashboardTab.ORDERS,
     val isLoading: Boolean = true,
     val shop: ShopDto? = null,
     val signedInDisplayName: String = "",
@@ -144,9 +150,13 @@ data class ShopDashboardUiState(
     val otpDialog: OtpDialogUiState? = null,
     val isRecentExpanded: Boolean = false,
     val isLoggedOut: Boolean = false,
-)
+) {
+    val pendingApprovalCount: Int
+        get() = groupedOrders.newOrders.size
+}
 
 sealed interface ShopDashboardUiEvent {
+    data class SelectTab(val tab: ShopDashboardTab) : ShopDashboardUiEvent
     data class SelectShopStatus(val status: ShopStatus) : ShopDashboardUiEvent
     data class ApproveOrder(val orderId: String) : ShopDashboardUiEvent
     data class RejectOrder(val orderId: String) : ShopDashboardUiEvent

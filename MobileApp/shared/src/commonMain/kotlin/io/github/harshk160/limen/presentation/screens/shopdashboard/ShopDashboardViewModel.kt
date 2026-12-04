@@ -104,6 +104,10 @@ class ShopDashboardViewModel(
 
     fun onUiEvent(event: ShopDashboardUiEvent) {
         when (event) {
+            is ShopDashboardUiEvent.SelectTab -> {
+                _uiState.update { it.copy(selectedTab = event.tab) }
+            }
+
             is ShopDashboardUiEvent.SelectShopStatus -> updateShopStatus(event.status)
 
             is ShopDashboardUiEvent.ApproveOrder -> {
