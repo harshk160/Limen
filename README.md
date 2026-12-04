@@ -7,7 +7,7 @@ Limen is my entry for the Kotlin Multiplatform Contest 2026/27. It is a working 
 | Piece | Platform | What it does |
 |---|---|---|
 | Buyer app | **Android** (Compose Multiplatform) | browse shops, build a cart, place an order, pay through a UPI app, track the order, pick up with an OTP, re-order |
-| Shop counter app | **Windows desktop** (Compose Multiplatform, JVM) | live order board, new-order alert, approve/reject, prepare/ready, enter the pickup OTP, shop status |
+| Shop counter app | **Windows desktop** (Compose Multiplatform, JVM) | live order board, new-order alert, approve/reject, prepare/ready, enter the pickup OTP, shop status, menu management (add, edit name/price, mark unavailable, delete) |
 | Backend | **JVM** (Ktor) | accounts and JWT login, shops and menus, the order and payment state machines, timeouts, OTP, settlement records |
 
 <!-- TODO(owner): add 3–4 screenshots of YOUR OWN screens (buyer shop list, order status, shop order board) under docs/img/ and link them here. Do not include screenshots of third-party payment apps. -->
@@ -56,8 +56,8 @@ No local server build is needed to try Limen. Download the prebuilt apps from th
 - **Demo accounts:** see [Demo accounts](#demo-accounts-demo-data-only) below for all seeded accounts and shops.
 
 **Notes on the hosted demo:**
-- **Cold start:** the Render free instance sleeps after about 15 minutes of inactivity and the first request after idle takes roughly a minute (measured ~83 s). Open `https://limen-server.onrender.com/health` in a browser first until it returns `{"status":"ok"}`, or retry sign-in once if it wakes up slowly.
-- **Data resets:** the server uses an in-memory seeded store; orders and status changes reset whenever the instance sleeps or restarts.
+- **Cold start:** the Render free instance sleeps after about 15 minutes of inactivity and the first request after idle takes roughly a minute (measured ~83 s). Both login screens show *"Waking up the server… free hosting can take about a minute."* if sign-in takes more than 6 seconds, and client timeouts are set to 100 s. If a cold start takes longer than 100 s or drops the first request, tap **Sign in** again or open `https://limen-server.onrender.com/health` in a browser until it returns `{"status":"ok"}`.
+- **Data resets:** the server uses an in-memory seeded store; orders, menu edits and status changes reset whenever the instance sleeps or restarts.
 - **Shared public demo & simulated payments:** this is a shared public demo instance with simulated payment verification (`Verification mode: SIMULATED (demo)`). Use only the documented demo accounts and do not enter personal data.
 - **Unsigned Windows build:** `Limen Shop.exe` is an unsigned `jpackage` build, so Windows SmartScreen will show *"Windows protected your PC"* on first launch — click **More info** → **Run anyway**.
 
@@ -110,6 +110,7 @@ Sign in as **shop1@limen.demo**. The server URL defaults to `http://localhost:80
 7. **Shop:** **Enter pickup OTP**; try a wrong code first (attempts left are shown), then the right one → the order completes; the header shows the pending settlement amount.
 8. **Timeouts:** place another order and do nothing → after the approval window the buyer sees "The shop didn't respond in time", finds it under **My orders → Timed out / not completed** and taps **Order again**. Start the server with `$env:LIMEN_APPROVAL_WINDOW_SECONDS="30"` to see this quickly.
 9. **Resilience:** close either app mid-order and reopen it: orders live on the server, **My orders** (buyer) and the board (shop) show the current state.
+10. **Shop:** open the **Menu** tab, add an item priced `12.50` — buyers see it right away (you can also edit the name/price, switch **Available** off, or delete it while live order alerts and the **Orders** badge keep running).
 
 ## Configuration (server environment variables, all optional)
 
@@ -144,7 +145,7 @@ GitHub Actions runs formatting, core, shared and server tests, the desktop compi
 
 ## Known limitations
 
-Data is in memory and resets on restart; accounts are seeded (no registration); payment verification is simulated and real settlement was not demonstrated; locations use a fixed campus point (no GPS permission); sessions are not saved between app launches; order updates use polling (not push); the iOS and web source sets from the starter kit are present but unsupported and untested; building the Android app needs Android SDK Platform 37.
+Menus are editable from the Windows shop app, while shop and buyer accounts are still seeded (no registration); data is still in memory and resets when the server restarts or the hosted instance sleeps; payment verification is simulated and real settlement was not demonstrated; locations use a fixed campus point (no GPS permission); sessions are not saved between app launches; order updates use polling (not push); the iOS and web source sets from the starter kit are present but unsupported and untested; building the Android app needs Android SDK Platform 37.
 
 ## Credits, licenses and AI assistance
 
