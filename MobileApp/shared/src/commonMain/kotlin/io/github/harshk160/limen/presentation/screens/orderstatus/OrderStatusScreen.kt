@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -579,36 +580,26 @@ private fun PaymentStatusPanelCard(
     onSimulateVerification: () -> Unit,
     onTryAgain: () -> Unit,
 ) {
-    val isWarningTone =
-        panelKind == PaymentPanelKind.LATE_PAYMENT_ATTENTION ||
-            panelKind == PaymentPanelKind.UNKNOWN ||
-            panelKind == PaymentPanelKind.REFUND_PENDING
-    val isErrorTone = panelKind == PaymentPanelKind.PAYMENT_FAILED
+    val statusPair =
+        when (mapPaymentPanelTone(panelKind)) {
+            PaymentPanelTone.WARNING -> AppTheme.statusColors.warning
+            PaymentPanelTone.INFO -> AppTheme.statusColors.info
+            PaymentPanelTone.SUCCESS -> AppTheme.statusColors.success
+            PaymentPanelTone.ERROR -> AppTheme.statusColors.error
+        }
 
-    val containerColor =
-        when {
-            isErrorTone -> AppTheme.colors.status.errorContainer
-            isWarningTone -> AppTheme.colors.status.warningContainer
-            else -> AppTheme.colors.surfaceContainer
-        }
-    val borderColor =
-        when {
-            isErrorTone -> AppTheme.colors.status.error.copy(alpha = 0.5f)
-            isWarningTone -> AppTheme.colors.status.warning.copy(alpha = 0.5f)
-            else -> AppTheme.colors.outline.copy(alpha = 0.5f)
-        }
-    val primaryTextColor =
-        when {
-            isErrorTone -> AppTheme.colors.status.error
-            isWarningTone -> AppTheme.colors.status.warning
-            else -> AppTheme.colors.text.primary
-        }
+    val secondaryBorder = BorderStroke(1.5.dp, AppTheme.colors.primary)
+    val secondaryColors =
+        ButtonDefaults.outlinedButtonColors(
+            contentColor = AppTheme.colors.primary,
+            disabledContentColor = AppTheme.colors.text.disabled,
+        )
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        shape = AppTheme.shapes.large,
+        color = statusPair.container,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -621,22 +612,21 @@ private fun PaymentStatusPanelCard(
             ) {
                 Text(
                     text = stringResource(Res.string.buyer_order_payment_title),
-                    style = AppTheme.typography.bodyMedium,
+                    style = AppTheme.typography.subheading,
                     fontWeight = FontWeight.Bold,
-                    color = primaryTextColor,
+                    color = statusPair.content,
                 )
                 Text(
                     text = payment.amount.format(),
-                    style = AppTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = primaryTextColor,
+                    style = AppTheme.typography.price,
+                    color = statusPair.content,
                 )
             }
 
             Text(
                 text = stringResource(paymentPanelMessageRes(panelKind)),
                 style = AppTheme.typography.bodyMedium,
-                color = primaryTextColor,
+                color = statusPair.content,
             )
 
             when (panelKind) {
@@ -647,29 +637,33 @@ private fun PaymentStatusPanelCard(
                     OutlinedButton(
                         onClick = onCheckStatus,
                         enabled = !isActionInFlight,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = AppTheme.shapes.medium,
+                        border = secondaryBorder,
+                        colors = secondaryColors,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_order_payment_check_status),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     }
 
                     Button(
                         onClick = onSelfReportCompleted,
                         enabled = !isActionInFlight,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = AppTheme.shapes.medium,
                         colors =
                         ButtonDefaults.buttonColors(
                             containerColor = AppTheme.colors.primary,
                             contentColor = AppTheme.colors.onPrimary,
+                            disabledContainerColor = AppTheme.colors.disabledSurface,
+                            disabledContentColor = AppTheme.colors.text.disabled,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_order_payment_self_report),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -680,25 +674,20 @@ private fun PaymentStatusPanelCard(
                         Text(
                             text = stringResource(Res.string.buyer_order_payment_did_not_pay_helper),
                             style = AppTheme.typography.bodySmall,
-                            color =
-                            if (isWarningTone) {
-                                primaryTextColor.copy(alpha = 0.9f)
-                            } else {
-                                AppTheme.colors.text.secondary
-                            },
+                            color = AppTheme.colors.text.secondary,
                         )
 
                         OutlinedButton(
                             onClick = onDidNotPayRequested,
                             enabled = !isActionInFlight,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, primaryTextColor.copy(alpha = 0.6f)),
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = AppTheme.shapes.medium,
+                            border = secondaryBorder,
+                            colors = secondaryColors,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             Text(
                                 text = stringResource(Res.string.buyer_order_payment_did_not_pay_button),
-                                color = primaryTextColor,
-                                fontWeight = FontWeight.SemiBold,
+                                style = AppTheme.typography.button,
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -706,28 +695,25 @@ private fun PaymentStatusPanelCard(
                 }
 
                 PaymentPanelKind.PAYMENT_REPORTED -> {
-                    Button(
+                    OutlinedButton(
                         onClick = onSimulateVerification,
                         enabled = !isActionInFlight,
-                        shape = RoundedCornerShape(10.dp),
-                        colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primary,
-                            contentColor = AppTheme.colors.onPrimary,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = AppTheme.shapes.medium,
+                        border = secondaryBorder,
+                        colors = secondaryColors,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         if (isActionInFlight) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = AppTheme.colors.onPrimary,
+                                color = AppTheme.colors.primary,
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                         }
                         Text(
                             text = stringResource(Res.string.buyer_order_payment_demo_verify_button),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -743,12 +729,14 @@ private fun PaymentStatusPanelCard(
                     OutlinedButton(
                         onClick = onCheckStatus,
                         enabled = !isActionInFlight,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = AppTheme.shapes.medium,
+                        border = secondaryBorder,
+                        colors = secondaryColors,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_order_payment_check_status),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     }
                 }
@@ -757,17 +745,19 @@ private fun PaymentStatusPanelCard(
                     Button(
                         onClick = onTryAgain,
                         enabled = isTryAgainEnabled,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = AppTheme.shapes.medium,
                         colors =
                         ButtonDefaults.buttonColors(
                             containerColor = AppTheme.colors.primary,
                             contentColor = AppTheme.colors.onPrimary,
+                            disabledContainerColor = AppTheme.colors.disabledSurface,
+                            disabledContentColor = AppTheme.colors.text.disabled,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_order_payment_try_again),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     }
                 }
@@ -782,7 +772,7 @@ private fun PaymentStatusPanelCard(
             Text(
                 text = stringResource(Res.string.buyer_order_payment_mode_label, payment.verificationMode),
                 style = AppTheme.typography.bodySmall,
-                color = if (isErrorTone || isWarningTone) primaryTextColor.copy(alpha = 0.85f) else AppTheme.colors.text.secondary,
+                color = AppTheme.colors.text.secondary,
             )
         }
     }
@@ -795,34 +785,45 @@ private fun NoUpiAppDemoDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.buyer_order_no_upi_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
             Text(
                 text = stringResource(Res.string.buyer_order_no_upi_body),
                 style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.text.secondary,
             )
         },
         confirmButton = {
-            Button(
+            OutlinedButton(
                 onClick = onConfirmDemoPayment,
+                shape = AppTheme.shapes.medium,
+                border = BorderStroke(1.5.dp, AppTheme.colors.primary),
                 colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
+                ButtonDefaults.outlinedButtonColors(
+                    contentColor = AppTheme.colors.primary,
                 ),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(text = stringResource(Res.string.buyer_order_no_upi_demo_button))
+                Text(
+                    text = stringResource(Res.string.buyer_order_no_upi_demo_button),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.buyer_order_no_upi_cancel))
+                Text(
+                    text = stringResource(Res.string.buyer_order_no_upi_cancel),
+                    color = AppTheme.colors.primary,
+                )
             }
         },
     )

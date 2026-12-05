@@ -100,6 +100,7 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_col_waiting_
 import io.github.harshk160.limen.generated.resources.shop_dashboard_connection_lost
 import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_approval
 import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_payment
+import io.github.harshk160.limen.designsystem.components.DemoNoticeBanner
 import io.github.harshk160.limen.generated.resources.shop_dashboard_demo_banner
 import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
 import io.github.harshk160.limen.generated.resources.shop_dashboard_loading
@@ -408,18 +409,9 @@ private fun DashboardTabItem(
 
 @Composable
 private fun ShopDashboardDemoBanner() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.status.warningContainer,
-    ) {
-        Text(
-            text = stringResource(Res.string.shop_dashboard_demo_banner),
-            style = AppTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = AppTheme.colors.status.warning,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-        )
-    }
+    DemoNoticeBanner(
+        text = stringResource(Res.string.shop_dashboard_demo_banner),
+    )
 }
 
 @Composable
