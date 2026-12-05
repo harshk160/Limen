@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,18 +52,18 @@ fun Chip(
     endIconRes: DrawableResource? = null,
     onClick: () -> Unit = {},
 ) {
-    val shape = CircleShape
+    val shape = AppTheme.shapes.small
     val height =
         when (size) {
-            ChipSize.LARGE -> 49.dp
-            ChipSize.MEDIUM -> 42.dp
+            ChipSize.LARGE -> 48.dp
+            ChipSize.MEDIUM -> 40.dp
             ChipSize.SMALL -> 34.dp
         }
     val horizontalPadding =
         when (size) {
-            ChipSize.LARGE -> 24.dp
-            ChipSize.MEDIUM -> 20.dp
-            ChipSize.SMALL -> 16.dp
+            ChipSize.LARGE -> 20.dp
+            ChipSize.MEDIUM -> 16.dp
+            ChipSize.SMALL -> 12.dp
         }
 
     val iconSize =
@@ -75,15 +74,15 @@ fun Chip(
         }
     val textStyle =
         when (size) {
-            ChipSize.LARGE -> AppTheme.typography.bodyExtraLarge
-            ChipSize.MEDIUM -> AppTheme.typography.bodyLarge
-            ChipSize.SMALL -> AppTheme.typography.bodyMedium
+            ChipSize.LARGE -> AppTheme.typography.subheading
+            ChipSize.MEDIUM -> AppTheme.typography.bodyMedium
+            ChipSize.SMALL -> AppTheme.typography.badge
         }.copy(fontWeight = FontWeight.SemiBold)
 
     val textColor by animateColorAsState(
         when (style) {
             ChipStyle.FILLED -> AppTheme.colors.onPrimary
-            ChipStyle.OUTLINE -> AppTheme.colors.text.primary
+            ChipStyle.OUTLINE -> AppTheme.colors.text.secondary
             ChipStyle.INVERSE_FILLED -> AppTheme.colors.primary
             ChipStyle.FILLED_ALPHA -> AppTheme.colors.primary
         },
@@ -93,7 +92,7 @@ fun Chip(
     val iconColor by animateColorAsState(
         when (style) {
             ChipStyle.FILLED -> AppTheme.colors.onPrimary
-            ChipStyle.OUTLINE -> AppTheme.colors.primary
+            ChipStyle.OUTLINE -> AppTheme.colors.text.secondary
             ChipStyle.INVERSE_FILLED -> AppTheme.colors.primary
             ChipStyle.FILLED_ALPHA -> AppTheme.colors.primary
         },
@@ -103,18 +102,18 @@ fun Chip(
     val containerColor by animateColorAsState(
         when (style) {
             ChipStyle.FILLED -> AppTheme.colors.primary
-            ChipStyle.OUTLINE -> Color.Transparent
-            ChipStyle.INVERSE_FILLED -> AppTheme.colors.onPrimary
-            ChipStyle.FILLED_ALPHA -> AppTheme.colors.primary.copy(alpha = 0.1f)
+            ChipStyle.OUTLINE -> AppTheme.colors.surfaceElevated
+            ChipStyle.INVERSE_FILLED -> AppTheme.colors.surfaceElevated
+            ChipStyle.FILLED_ALPHA -> AppTheme.colors.primaryContainer
         },
         animationSpec = tween(),
     )
     val borderColor by animateColorAsState(
         when (style) {
             ChipStyle.FILLED -> Color.Transparent
-            ChipStyle.OUTLINE -> AppTheme.colors.outline
-            ChipStyle.INVERSE_FILLED -> Color.Transparent
-            ChipStyle.FILLED_ALPHA -> AppTheme.colors.primary.copy(alpha = 0.1f)
+            ChipStyle.OUTLINE -> AppTheme.colors.outlineStrong
+            ChipStyle.INVERSE_FILLED -> AppTheme.colors.outline
+            ChipStyle.FILLED_ALPHA -> AppTheme.colors.primary
         },
         animationSpec = tween(),
     )
@@ -162,37 +161,21 @@ fun Chip(
 @Preview
 internal fun ChipPreview() {
     PreviewHelper {
-        val selectedIndex = remember { mutableStateOf(0) }
+        val selectedIndex = remember { mutableStateOf(1) }
         Chip(
             "Filled",
-            onClick = {
-                selectedIndex.value = 0
-            },
+            onClick = { selectedIndex.value = 0 },
             style = if (selectedIndex.value == 0) ChipStyle.FILLED else ChipStyle.OUTLINE,
         )
-
         Chip(
-            "Filled Alpha",
-            onClick = {
-                selectedIndex.value = 1
-            },
+            "Selected Pill",
+            onClick = { selectedIndex.value = 1 },
             style = if (selectedIndex.value == 1) ChipStyle.FILLED_ALPHA else ChipStyle.OUTLINE,
         )
-
         Chip(
-            "Outlined",
-            onClick = {
-                selectedIndex.value = 2
-            },
-            style = if (selectedIndex.value == 2) ChipStyle.FILLED else ChipStyle.OUTLINE,
-        )
-
-        Chip(
-            "Inverse Filled",
-            onClick = {
-                selectedIndex.value = 3
-            },
-            style = if (selectedIndex.value == 3) ChipStyle.INVERSE_FILLED else ChipStyle.OUTLINE,
+            "Unselected",
+            onClick = { selectedIndex.value = 2 },
+            style = if (selectedIndex.value == 2) ChipStyle.FILLED_ALPHA else ChipStyle.OUTLINE,
         )
     }
 }

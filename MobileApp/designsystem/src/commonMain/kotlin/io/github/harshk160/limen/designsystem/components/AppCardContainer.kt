@@ -2,6 +2,7 @@ package io.github.harshk160.limen.designsystem.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
@@ -34,17 +34,20 @@ import io.github.harshk160.limen.designsystem.util.PreviewHelper
 @Composable
 fun AppCardContainer(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
-    backgroundColor: Color = AppTheme.colors.surfaceContainer,
+    shape: Shape = AppTheme.shapes.large,
+    backgroundColor: Color = AppTheme.colors.surface,
     onClick: (() -> Unit)? = null,
     contentPaddingValues: PaddingValues = PaddingValues(AppTheme.spacing.cardContentSpacing),
+    border: BorderStroke? = BorderStroke(1.dp, AppTheme.colors.outline),
     content: @Composable () -> Unit,
 ) {
+    val borderedModifier = if (border != null) Modifier.border(border, shape) else Modifier
     Box(
         modifier =
         modifier
             .clip(shape = shape)
             .background(backgroundColor)
+            .then(borderedModifier)
             .clickable(enabled = onClick != null) {
                 onClick?.invoke()
             }.padding(contentPaddingValues),
@@ -95,12 +98,13 @@ fun IconTitleDescriptionCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(2.dp, AppTheme.colors.primary),
+        shape = AppTheme.shapes.large,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
         onClick = onClick,
         colors =
         CardDefaults.cardColors(
-            containerColor = Color.Transparent,
+            containerColor = AppTheme.colors.surface,
+            contentColor = AppTheme.colors.text.primary,
         ),
     ) {
         Column(
@@ -116,7 +120,7 @@ fun IconTitleDescriptionCard(
             Spacer(modifier = Modifier.height(AppTheme.spacing.defaultSpacing))
             Text(
                 text = title,
-                style = AppTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = AppTheme.typography.subheading.copy(fontWeight = FontWeight.SemiBold),
                 color = AppTheme.colors.text.primary,
             )
             Text(
