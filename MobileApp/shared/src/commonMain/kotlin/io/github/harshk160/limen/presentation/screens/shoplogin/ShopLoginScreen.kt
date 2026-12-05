@@ -1,6 +1,7 @@
 package io.github.harshk160.limen.presentation.screens.shoplogin
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,17 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +35,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -46,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.harshk160.limen.designsystem.components.AppCardContainer
 import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.components.LimenDefaults
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.btn_hide
@@ -97,6 +97,7 @@ fun ShopLoginScreen(
     onUiEvent: (ShopLoginUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textFieldColors = LimenDefaults.textFieldColors()
     val submitOnEnterModifier =
         Modifier.onPreviewKeyEvent { keyEvent ->
             if (
@@ -130,7 +131,7 @@ fun ShopLoginScreen(
         ) {
             AppCardContainer(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = AppTheme.shapes.large,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -139,8 +140,7 @@ fun ShopLoginScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = stringResource(Res.string.shop_login_title),
-                            style = AppTheme.typography.h2,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTheme.typography.h1,
                             color = AppTheme.colors.text.primary,
                         )
                         Text(
@@ -160,6 +160,8 @@ fun ShopLoginScreen(
                         label = { Text(stringResource(Res.string.shop_login_email_label)) },
                         singleLine = true,
                         enabled = !uiState.isLoading,
+                        shape = AppTheme.shapes.medium,
+                        colors = textFieldColors,
                         keyboardOptions =
                         KeyboardOptions(
                             keyboardType = KeyboardType.Email,
@@ -174,6 +176,8 @@ fun ShopLoginScreen(
                         label = { Text(stringResource(Res.string.shop_login_password_label)) },
                         singleLine = true,
                         enabled = !uiState.isLoading,
+                        shape = AppTheme.shapes.medium,
+                        colors = textFieldColors,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions =
                         KeyboardOptions(
@@ -195,16 +199,11 @@ fun ShopLoginScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Button(
+                        LimenPrimaryButton(
                             onClick = { onUiEvent(ShopLoginUiEvent.Submit) },
                             enabled = !uiState.isLoading,
-                            shape = RoundedCornerShape(10.dp),
-                            colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = AppTheme.colors.primary,
-                                contentColor = AppTheme.colors.onPrimary,
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = AppTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             if (uiState.isLoading) {
                                 CircularProgressIndicator(
@@ -213,11 +212,14 @@ fun ShopLoginScreen(
                                     color = AppTheme.colors.onPrimary,
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text(text = stringResource(Res.string.shop_login_signing_in))
+                                Text(
+                                    text = stringResource(Res.string.shop_login_signing_in),
+                                    style = AppTheme.typography.button,
+                                )
                             } else {
                                 Text(
                                     text = stringResource(Res.string.shop_login_sign_in),
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTheme.typography.button,
                                 )
                             }
                         }
@@ -255,15 +257,17 @@ fun ShopLoginScreen(
 
 @Composable
 private fun ErrorNoticeBanner(text: String) {
+    val errorPair = AppTheme.statusColors.error
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        color = AppTheme.colors.status.errorContainer,
+        shape = AppTheme.shapes.medium,
+        color = errorPair.container,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Text(
             text = text,
             style = AppTheme.typography.bodyMedium,
-            color = AppTheme.colors.status.error,
+            color = errorPair.content,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )
     }
@@ -274,6 +278,8 @@ private fun ServerEndpointSection(
     uiState: ShopLoginUiState,
     onUiEvent: (ShopLoginUiEvent) -> Unit,
 ) {
+    val textFieldColors = LimenDefaults.textFieldColors()
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -285,19 +291,20 @@ private fun ServerEndpointSection(
         ) {
             Text(
                 text = stringResource(Res.string.shop_login_server_section),
-                style = AppTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = AppTheme.typography.subheading,
                 color = AppTheme.colors.text.primary,
             )
             TextButton(
                 onClick = { onUiEvent(ShopLoginUiEvent.ToggleServerSection) },
                 enabled = !uiState.isLoading,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
             ) {
                 Text(
                     text =
                     stringResource(
                         if (uiState.isServerSectionExpanded) Res.string.btn_hide else Res.string.btn_show,
                     ),
+                    style = AppTheme.typography.button,
                 )
             }
         }
@@ -314,6 +321,8 @@ private fun ServerEndpointSection(
                     singleLine = true,
                     enabled = !uiState.isLoading,
                     isError = uiState.serverUrlError != null,
+                    shape = AppTheme.shapes.medium,
+                    colors = textFieldColors,
                     supportingText = {
                         when {
                             uiState.serverUrlError != null -> {
@@ -350,8 +359,12 @@ private fun ServerEndpointSection(
                     TextButton(
                         onClick = { onUiEvent(ShopLoginUiEvent.ApplyServerUrl) },
                         enabled = !uiState.isLoading,
+                        colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
                     ) {
-                        Text(text = stringResource(Res.string.shop_login_server_apply))
+                        Text(
+                            text = stringResource(Res.string.shop_login_server_apply),
+                            style = AppTheme.typography.button,
+                        )
                     }
                 }
             }

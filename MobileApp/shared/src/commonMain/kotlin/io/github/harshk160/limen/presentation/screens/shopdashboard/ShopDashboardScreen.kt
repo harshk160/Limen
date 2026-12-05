@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -31,7 +29,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -46,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -65,8 +64,12 @@ import io.github.harshk160.limen.core.dto.ShopDto
 import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderLine
 import io.github.harshk160.limen.core.money.calculateOrderAmounts
+import io.github.harshk160.limen.designsystem.components.DemoNoticeBanner
 import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.components.LimenDefaults
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
+import io.github.harshk160.limen.designsystem.theme.StatusColorPair
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.btn_hide
 import io.github.harshk160.limen.generated.resources.btn_show
@@ -100,7 +103,6 @@ import io.github.harshk160.limen.generated.resources.shop_dashboard_col_waiting_
 import io.github.harshk160.limen.generated.resources.shop_dashboard_connection_lost
 import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_approval
 import io.github.harshk160.limen.generated.resources.shop_dashboard_countdown_payment
-import io.github.harshk160.limen.designsystem.components.DemoNoticeBanner
 import io.github.harshk160.limen.generated.resources.shop_dashboard_demo_banner
 import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
 import io.github.harshk160.limen.generated.resources.shop_dashboard_loading
@@ -236,6 +238,7 @@ fun ShopDashboardScreen(
         AnimatedVisibility(visible = uiState.isConnectionLost) {
             DashboardBanner(
                 text = stringResource(Res.string.shop_dashboard_connection_lost),
+                statusPair = AppTheme.statusColors.warning,
                 onDismiss = null,
             )
         }
@@ -243,6 +246,7 @@ fun ShopDashboardScreen(
         uiState.statusErrorMessage?.let { message ->
             DashboardBanner(
                 text = message,
+                statusPair = AppTheme.statusColors.error,
                 onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissStatusError) },
             )
         }
@@ -260,6 +264,7 @@ fun ShopDashboardScreen(
                 uiState.actionMessage?.let { message ->
                     DashboardBanner(
                         text = resolveDashboardMessage(message),
+                        statusPair = AppTheme.statusColors.error,
                         onDismiss = { onUiEvent(ShopDashboardUiEvent.DismissActionMessage) },
                     )
                 }
@@ -337,10 +342,10 @@ private fun ShopDashboardTabBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -367,43 +372,39 @@ private fun DashboardTabItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    val pillShape = AppTheme.shapes.small
+    val containerColor = if (selected) AppTheme.colors.primaryContainer else Color.Transparent
+    val labelColor = if (selected) AppTheme.colors.primary else AppTheme.colors.text.secondary
+
+    Row(
+        modifier =
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(pillShape)
+            .background(containerColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = label,
-                style = AppTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) AppTheme.colors.primary else AppTheme.colors.text.secondary,
-            )
-            if (badgeCount > 0) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AppTheme.colors.primary,
-                ) {
-                    Text(
-                        text = badgeCount.toString(),
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = AppTheme.colors.onPrimary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
-                    )
-                }
+        Text(
+            text = label,
+            style = AppTheme.typography.subheading,
+            color = labelColor,
+        )
+        if (badgeCount > 0) {
+            Surface(
+                shape = AppTheme.shapes.small,
+                color = AppTheme.colors.primary,
+            ) {
+                Text(
+                    text = badgeCount.toString(),
+                    style = AppTheme.typography.badge,
+                    color = AppTheme.colors.onPrimary,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                )
             }
         }
-        Box(
-            modifier =
-            Modifier
-                .width(56.dp)
-                .height(2.dp)
-                .background(if (selected) AppTheme.colors.primary else AppTheme.colors.surfaceContainer),
-        )
     }
 }
 
@@ -419,9 +420,11 @@ private fun NewOrderAlertBanner(
     banner: NewOrderBanner,
     onDismiss: () -> Unit,
 ) {
+    val brandTag = AppTheme.statusColors.brandTag
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.primary,
+        color = brandTag.container,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -435,16 +438,17 @@ private fun NewOrderAlertBanner(
                     banner.shortOrderId,
                     banner.buyerName,
                 ),
-                style = AppTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = AppTheme.colors.onPrimary,
+                style = AppTheme.typography.subheading,
+                color = brandTag.content,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = brandTag.content),
+            ) {
                 Text(
                     text = stringResource(Res.string.shop_dashboard_dismiss),
-                    color = AppTheme.colors.onPrimary,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTheme.typography.button,
                 )
             }
         }
@@ -470,6 +474,7 @@ private fun PickupOtpDialog(
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val textFieldColors = LimenDefaults.textFieldColors()
     val submitOnEnterModifier =
         Modifier.onPreviewKeyEvent { keyEvent ->
             if (
@@ -488,11 +493,13 @@ private fun PickupOtpDialog(
         onDismissRequest = {
             if (!dialog.isSubmitting) onDismiss()
         },
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.shop_otp_dialog_title, dialog.shortOrderId),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
@@ -509,6 +516,8 @@ private fun PickupOtpDialog(
                     singleLine = true,
                     enabled = !dialog.isSubmitting && !dialog.isLocked,
                     isError = dialog.error != null,
+                    shape = AppTheme.shapes.medium,
+                    colors = textFieldColors,
                     supportingText =
                     dialog.error?.let { error ->
                         {
@@ -534,14 +543,11 @@ private fun PickupOtpDialog(
             }
         },
         confirmButton = {
-            Button(
+            LimenPrimaryButton(
                 onClick = onSubmit,
                 enabled = dialog.isSubmitEnabled,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                shape = AppTheme.shapes.medium,
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 if (dialog.isSubmitting) {
                     CircularProgressIndicator(
@@ -551,15 +557,22 @@ private fun PickupOtpDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(text = stringResource(Res.string.shop_otp_dialog_complete))
+                Text(
+                    text = stringResource(Res.string.shop_otp_dialog_complete),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
                 enabled = !dialog.isSubmitting,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
             ) {
-                Text(text = stringResource(Res.string.shop_otp_dialog_close))
+                Text(
+                    text = stringResource(Res.string.shop_otp_dialog_close),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
@@ -572,34 +585,44 @@ private fun CancelOrderConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.shop_cancel_dialog_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
             Text(
                 text = stringResource(Res.string.shop_cancel_dialog_message),
                 style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.text.secondary,
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.status.error,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                shape = AppTheme.shapes.medium,
+                colors = LimenDefaults.destructiveButtonColors(),
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
-                Text(text = stringResource(Res.string.shop_cancel_dialog_confirm))
+                Text(
+                    text = stringResource(Res.string.shop_cancel_dialog_confirm),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.shop_cancel_dialog_back))
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.shop_cancel_dialog_back),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
@@ -620,7 +643,7 @@ private fun ShopDashboardTopBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -633,8 +656,7 @@ private fun ShopDashboardTopBar(
             ) {
                 Text(
                     text = shopName,
-                    style = AppTheme.typography.h5,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h2,
                     color = AppTheme.colors.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -686,28 +708,31 @@ private fun ShopDashboardTopBar(
                 FilterChip(
                     selected = isSoundEnabled,
                     onClick = onToggleSound,
+                    shape = AppTheme.shapes.small,
+                    border = LimenDefaults.filterChipBorder(selected = isSoundEnabled, enabled = true),
+                    colors = LimenDefaults.filterChipColors(),
                     label = {
                         Text(
                             text =
                             stringResource(
                                 if (isSoundEnabled) Res.string.shop_dashboard_sound_on else Res.string.shop_dashboard_sound_off,
                             ),
-                            style = AppTheme.typography.bodySmall,
-                            fontWeight = if (isSoundEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                            style = AppTheme.typography.badge,
                         )
                     },
-                    colors =
-                    FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AppTheme.colors.primary.copy(alpha = 0.16f),
-                        selectedLabelColor = AppTheme.colors.primary,
-                    ),
                 )
 
                 OutlinedButton(
                     onClick = onLogout,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = AppTheme.shapes.medium,
+                    border = LimenDefaults.secondaryButtonBorder(enabled = true),
+                    colors = LimenDefaults.secondaryButtonColors(),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text(text = stringResource(Res.string.shop_dashboard_logout))
+                    Text(
+                        text = stringResource(Res.string.shop_dashboard_logout),
+                        style = AppTheme.typography.button,
+                    )
                 }
             }
         }
@@ -728,9 +753,9 @@ private fun PendingSettlementPill(summary: PendingSettlementSummary) {
             )
         }
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = AppTheme.colors.background,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+        shape = AppTheme.shapes.small,
+        color = AppTheme.colors.surfaceElevated,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Text(
             text = label,
@@ -766,18 +791,15 @@ private fun ShopStatusChips(
                 selected = selected,
                 onClick = { onSelectStatus(status) },
                 enabled = enabled,
+                shape = AppTheme.shapes.small,
+                border = LimenDefaults.filterChipBorder(selected = selected, enabled = enabled),
+                colors = LimenDefaults.filterChipColors(),
                 label = {
                     Text(
                         text = stringResource(labelRes),
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        style = AppTheme.typography.badge,
                     )
                 },
-                colors =
-                FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = AppTheme.colors.primary,
-                    selectedLabelColor = AppTheme.colors.onPrimary,
-                ),
             )
         }
     }
@@ -786,11 +808,12 @@ private fun ShopStatusChips(
 @Composable
 private fun DashboardBanner(
     text: String,
+    statusPair: StatusColorPair,
     onDismiss: (() -> Unit)?,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.status.errorContainer,
+        color = statusPair.container,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -801,14 +824,17 @@ private fun DashboardBanner(
                 text = text,
                 style = AppTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
-                color = AppTheme.colors.status.error,
+                color = statusPair.content,
                 modifier = Modifier.weight(1f),
             )
             if (onDismiss != null) {
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.textButtonColors(contentColor = statusPair.content),
+                ) {
                     Text(
                         text = stringResource(Res.string.shop_dashboard_dismiss),
-                        color = AppTheme.colors.status.error,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
@@ -888,11 +914,12 @@ private fun OrderBoardColumn(
     onUiEvent: (ShopDashboardUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val brandTag = AppTheme.statusColors.brandTag
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.4f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.background,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -902,8 +929,7 @@ private fun OrderBoardColumn(
             ) {
                 Text(
                     text = title,
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.subheading,
                     color = AppTheme.colors.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -911,14 +937,13 @@ private fun OrderBoardColumn(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = AppTheme.colors.primary.copy(alpha = 0.12f),
+                    shape = AppTheme.shapes.small,
+                    color = brandTag.container,
                 ) {
                     Text(
                         text = orders.size.toString(),
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppTheme.colors.primary,
+                        style = AppTheme.typography.badge,
+                        color = brandTag.content,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
@@ -967,6 +992,9 @@ private fun OrderCard(
     onUiEvent: ((ShopDashboardUiEvent) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val brandTag = AppTheme.statusColors.brandTag
+    val statusPair = shopOrderStatusColors(order.status)
+    val warning = AppTheme.statusColors.warning
     val countdownText = OrderCountdown.formatForOrder(order, elapsedSincePollMillis)
     val countdownLabel =
         when {
@@ -983,12 +1011,12 @@ private fun OrderCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        color = AppTheme.colors.background,
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
         border =
         BorderStroke(
-            width = if (isNew) 2.dp else 1.dp,
-            color = if (isNew) AppTheme.colors.primary else AppTheme.colors.outline.copy(alpha = 0.5f),
+            width = if (isNew) 1.5.dp else 1.dp,
+            color = if (isNew) AppTheme.colors.primary else AppTheme.colors.outline,
         ),
     ) {
         Column(
@@ -1010,33 +1038,31 @@ private fun OrderCard(
                             Res.string.shop_dashboard_order_id,
                             OrderCountdown.shortOrderId(order.id),
                         ),
-                        style = AppTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTheme.typography.subheading,
                         color = AppTheme.colors.text.primary,
                     )
                     if (isNew) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = AppTheme.colors.primary,
+                            shape = AppTheme.shapes.small,
+                            color = brandTag.container,
                         ) {
                             Text(
                                 text = stringResource(Res.string.shop_dashboard_new_badge),
-                                style = AppTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = AppTheme.colors.onPrimary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                style = AppTheme.typography.badge,
+                                color = brandTag.content,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = AppTheme.colors.surfaceContainer,
+                    shape = AppTheme.shapes.small,
+                    color = statusPair.container,
                 ) {
                     Text(
                         text = stringResource(orderStatusLabelRes(order.status)),
-                        style = AppTheme.typography.bodySmall,
-                        color = AppTheme.colors.text.secondary,
+                        style = AppTheme.typography.badge,
+                        color = statusPair.content,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
@@ -1075,8 +1101,7 @@ private fun OrderCard(
                 )
                 Text(
                     text = order.amounts.shopPayable.format(),
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.price,
                     color = AppTheme.colors.text.primary,
                 )
             }
@@ -1084,14 +1109,13 @@ private fun OrderCard(
             if (countdownLabel != null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(6.dp),
-                    color = AppTheme.colors.primary.copy(alpha = 0.1f),
+                    shape = AppTheme.shapes.small,
+                    color = warning.container,
                 ) {
                     Text(
                         text = countdownLabel,
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppTheme.colors.primary,
+                        style = AppTheme.typography.badge,
+                        color = warning.content,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
@@ -1109,13 +1133,34 @@ private fun OrderCard(
 }
 
 @Composable
+private fun shopOrderStatusColors(status: OrderStatus): StatusColorPair = when (status) {
+    OrderStatus.CREATED -> AppTheme.statusColors.warning
+
+    OrderStatus.APPROVED,
+    OrderStatus.READY,
+    -> AppTheme.statusColors.brandTag
+
+    OrderStatus.PAYMENT_CONFIRMED,
+    OrderStatus.PREPARING,
+    -> AppTheme.statusColors.info
+
+    OrderStatus.COMPLETED -> AppTheme.statusColors.success
+
+    OrderStatus.REJECTED,
+    OrderStatus.APPROVAL_TIMED_OUT,
+    OrderStatus.PAYMENT_TIMED_OUT,
+    OrderStatus.CANCELLED,
+    -> AppTheme.statusColors.error
+}
+
+@Composable
 private fun OrderCardActions(
     order: OrderDto,
     isBusy: Boolean,
     onUiEvent: (ShopDashboardUiEvent) -> Unit,
 ) {
     val compactPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-    val buttonShape = RoundedCornerShape(6.dp)
+    val buttonShape = AppTheme.shapes.small
 
     when (order.status) {
         OrderStatus.CREATED -> {
@@ -1123,22 +1168,16 @@ private fun OrderCardActions(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Button(
+                LimenPrimaryButton(
                     onClick = { onUiEvent(ShopDashboardUiEvent.ApproveOrder(order.id)) },
                     enabled = !isBusy,
                     shape = buttonShape,
                     contentPadding = compactPadding,
-                    colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = AppTheme.colors.primary,
-                        contentColor = AppTheme.colors.onPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_action_approve),
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.button,
                     )
                 }
                 OutlinedButton(
@@ -1146,13 +1185,13 @@ private fun OrderCardActions(
                     enabled = !isBusy,
                     shape = buttonShape,
                     contentPadding = compactPadding,
-                    border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    border = LimenDefaults.destructiveButtonBorder(enabled = !isBusy),
+                    colors = LimenDefaults.destructiveOutlinedButtonColors(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_action_reject),
-                        style = AppTheme.typography.bodySmall,
-                        color = AppTheme.colors.status.error,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
@@ -1171,22 +1210,16 @@ private fun OrderCardActions(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Button(
+                LimenPrimaryButton(
                     onClick = { onUiEvent(ShopDashboardUiEvent.PrepareOrder(order.id)) },
                     enabled = !isBusy,
                     shape = buttonShape,
                     contentPadding = compactPadding,
-                    colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = AppTheme.colors.primary,
-                        contentColor = AppTheme.colors.onPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_action_start_preparing),
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.button,
                     )
                 }
                 OutlinedButton(
@@ -1194,13 +1227,13 @@ private fun OrderCardActions(
                     enabled = !isBusy,
                     shape = buttonShape,
                     contentPadding = compactPadding,
-                    border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    border = LimenDefaults.destructiveButtonBorder(enabled = !isBusy),
+                    colors = LimenDefaults.destructiveOutlinedButtonColors(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_action_cancel_order),
-                        style = AppTheme.typography.bodySmall,
-                        color = AppTheme.colors.status.error,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
@@ -1211,22 +1244,16 @@ private fun OrderCardActions(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Button(
+                LimenPrimaryButton(
                     onClick = { onUiEvent(ShopDashboardUiEvent.MarkOrderReady(order.id)) },
                     enabled = !isBusy,
                     shape = buttonShape,
                     contentPadding = compactPadding,
-                    colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = AppTheme.colors.primary,
-                        contentColor = AppTheme.colors.onPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_action_mark_ready),
-                        style = AppTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.button,
                     )
                 }
                 OutlinedButton(
@@ -1234,35 +1261,29 @@ private fun OrderCardActions(
                     enabled = !isBusy,
                     shape = buttonShape,
                     contentPadding = compactPadding,
-                    border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    border = LimenDefaults.destructiveButtonBorder(enabled = !isBusy),
+                    colors = LimenDefaults.destructiveOutlinedButtonColors(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_action_cancel_order),
-                        style = AppTheme.typography.bodySmall,
-                        color = AppTheme.colors.status.error,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
         }
 
         OrderStatus.READY -> {
-            Button(
+            LimenPrimaryButton(
                 onClick = { onUiEvent(ShopDashboardUiEvent.OpenOtpDialog(order.id)) },
                 enabled = !isBusy,
                 shape = buttonShape,
                 contentPadding = compactPadding,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.shop_action_enter_pickup_otp),
-                    style = AppTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTheme.typography.button,
                 )
             }
         }
@@ -1285,7 +1306,7 @@ private fun RecentOrdersSection(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Row(
@@ -1295,13 +1316,16 @@ private fun RecentOrdersSection(
             ) {
                 Text(
                     text = stringResource(Res.string.shop_dashboard_recent_title, recentOrders.size),
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTheme.typography.subheading,
                     color = AppTheme.colors.text.primary,
                 )
-                TextButton(onClick = onToggleExpanded) {
+                TextButton(
+                    onClick = onToggleExpanded,
+                    colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+                ) {
                     Text(
                         text = stringResource(if (isExpanded) Res.string.btn_hide else Res.string.btn_show),
+                        style = AppTheme.typography.button,
                     )
                 }
             }
