@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import io.github.harshk160.limen.core.dto.MenuItemDto
 import io.github.harshk160.limen.core.menu.MENU_NAME_MAX_LENGTH
 import io.github.harshk160.limen.core.menu.MenuValidationError
+import io.github.harshk160.limen.designsystem.components.LimenDefaults
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.shop_dashboard_dismiss
@@ -131,15 +133,15 @@ fun ShopMenuTab(
                             style = AppTheme.typography.bodyMedium,
                             color = AppTheme.colors.status.error,
                         )
-                        Button(
+                        LimenPrimaryButton(
                             onClick = { onUiEvent(ShopMenuUiEvent.RetryLoad) },
-                            colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = AppTheme.colors.primary,
-                                contentColor = AppTheme.colors.onPrimary,
-                            ),
+                            shape = AppTheme.shapes.medium,
+                            modifier = Modifier.heightIn(min = 44.dp),
                         ) {
-                            Text(text = stringResource(Res.string.shop_menu_retry))
+                            Text(
+                                text = stringResource(Res.string.shop_menu_retry),
+                                style = AppTheme.typography.button,
+                            )
                         }
                     }
                 }
@@ -218,8 +220,7 @@ private fun ShopMenuHeaderBar(
         ) {
             Text(
                 text = stringResource(Res.string.shop_menu_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h2,
                 color = AppTheme.colors.text.primary,
             )
 
@@ -227,10 +228,14 @@ private fun ShopMenuHeaderBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val refreshEnabled = !uiState.isInitialLoading && !uiState.isRefreshing
                 OutlinedButton(
                     onClick = onRefresh,
-                    enabled = !uiState.isInitialLoading && !uiState.isRefreshing,
-                    shape = RoundedCornerShape(8.dp),
+                    enabled = refreshEnabled,
+                    shape = AppTheme.shapes.medium,
+                    border = LimenDefaults.secondaryButtonBorder(enabled = refreshEnabled),
+                    colors = LimenDefaults.secondaryButtonColors(),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     if (uiState.isRefreshing) {
                         CircularProgressIndicator(
@@ -240,22 +245,21 @@ private fun ShopMenuHeaderBar(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                     }
-                    Text(text = stringResource(Res.string.shop_menu_refresh))
+                    Text(
+                        text = stringResource(Res.string.shop_menu_refresh),
+                        style = AppTheme.typography.button,
+                    )
                 }
 
-                Button(
+                LimenPrimaryButton(
                     onClick = onAddItem,
                     enabled = uiState.isAddEnabled,
-                    shape = RoundedCornerShape(8.dp),
-                    colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = AppTheme.colors.primary,
-                        contentColor = AppTheme.colors.onPrimary,
-                    ),
+                    shape = AppTheme.shapes.medium,
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Text(
                         text = stringResource(Res.string.shop_menu_add_item),
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
@@ -276,9 +280,10 @@ private fun ShopMenuErrorBanner(
     text: String,
     onDismiss: () -> Unit,
 ) {
+    val errorPair = AppTheme.statusColors.error
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.status.errorContainer,
+        color = errorPair.container,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -289,13 +294,13 @@ private fun ShopMenuErrorBanner(
                 text = text,
                 style = AppTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
-                color = AppTheme.colors.status.error,
+                color = errorPair.content,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onDismiss) {
                 Text(
                     text = stringResource(Res.string.shop_dashboard_dismiss),
-                    color = AppTheme.colors.status.error,
+                    color = errorPair.content,
                 )
             }
         }
@@ -312,9 +317,9 @@ private fun ShopMenuItemRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.4f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -327,16 +332,15 @@ private fun ShopMenuItemRow(
             ) {
                 Text(
                     text = item.name,
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTheme.typography.subheading,
                     color = AppTheme.colors.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = item.price.format(),
-                    style = AppTheme.typography.bodySmall,
-                    color = AppTheme.colors.text.secondary,
+                    style = AppTheme.typography.price,
+                    color = AppTheme.colors.text.primary,
                 )
             }
 
@@ -359,20 +363,28 @@ private fun ShopMenuItemRow(
             OutlinedButton(
                 onClick = onEdit,
                 enabled = !isBusy,
-                shape = RoundedCornerShape(8.dp),
+                shape = AppTheme.shapes.medium,
+                border = LimenDefaults.secondaryButtonBorder(enabled = !isBusy),
+                colors = LimenDefaults.secondaryButtonColors(),
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
-                Text(text = stringResource(Res.string.shop_menu_edit))
+                Text(
+                    text = stringResource(Res.string.shop_menu_edit),
+                    style = AppTheme.typography.button,
+                )
             }
 
             OutlinedButton(
                 onClick = onDelete,
                 enabled = !isBusy,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.6f)),
+                shape = AppTheme.shapes.medium,
+                border = LimenDefaults.destructiveButtonBorder(enabled = !isBusy),
+                colors = LimenDefaults.destructiveOutlinedButtonColors(),
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.shop_menu_delete),
-                    color = AppTheme.colors.status.error,
+                    style = AppTheme.typography.button,
                 )
             }
         }
@@ -388,6 +400,7 @@ private fun MenuItemEditDialog(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val textFieldColors = LimenDefaults.textFieldColors()
     val keyHandlerModifier =
         Modifier.onPreviewKeyEvent { keyEvent ->
             if (keyEvent.type != KeyEventType.KeyDown) {
@@ -415,6 +428,8 @@ private fun MenuItemEditDialog(
         onDismissRequest = {
             if (!dialog.isSaving) onDismiss()
         },
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text =
@@ -425,8 +440,8 @@ private fun MenuItemEditDialog(
                         Res.string.shop_menu_dialog_add_title
                     },
                 ),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
@@ -437,6 +452,8 @@ private fun MenuItemEditDialog(
                     label = { Text(stringResource(Res.string.shop_menu_field_name)) },
                     singleLine = true,
                     enabled = !dialog.isSaving,
+                    shape = AppTheme.shapes.medium,
+                    colors = textFieldColors,
                     supportingText = {
                         Text(
                             text =
@@ -463,6 +480,8 @@ private fun MenuItemEditDialog(
                     label = { Text(stringResource(Res.string.shop_menu_field_price)) },
                     singleLine = true,
                     enabled = !dialog.isSaving,
+                    shape = AppTheme.shapes.medium,
+                    colors = textFieldColors,
                     keyboardOptions =
                     KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,
@@ -508,14 +527,11 @@ private fun MenuItemEditDialog(
             }
         },
         confirmButton = {
-            Button(
+            LimenPrimaryButton(
                 onClick = onSave,
                 enabled = dialog.isSaveEnabled,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                shape = AppTheme.shapes.medium,
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 if (dialog.isSaving) {
                     CircularProgressIndicator(
@@ -525,15 +541,22 @@ private fun MenuItemEditDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(text = stringResource(Res.string.shop_menu_dialog_save))
+                Text(
+                    text = stringResource(Res.string.shop_menu_dialog_save),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
                 enabled = !dialog.isSaving,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
             ) {
-                Text(text = stringResource(Res.string.shop_menu_dialog_cancel))
+                Text(
+                    text = stringResource(Res.string.shop_menu_dialog_cancel),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
@@ -550,28 +573,29 @@ private fun DeleteMenuItemConfirmationDialog(
         onDismissRequest = {
             if (!isDeleting) onDismiss()
         },
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.shop_menu_delete_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
             Text(
                 text = stringResource(Res.string.shop_menu_delete_message, itemName),
                 style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.text.secondary,
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 enabled = !isDeleting,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.status.error,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                shape = AppTheme.shapes.medium,
+                colors = LimenDefaults.destructiveButtonColors(),
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 if (isDeleting) {
                     CircularProgressIndicator(
@@ -581,15 +605,22 @@ private fun DeleteMenuItemConfirmationDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(text = stringResource(Res.string.shop_menu_delete_confirm))
+                Text(
+                    text = stringResource(Res.string.shop_menu_delete_confirm),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
                 enabled = !isDeleting,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
             ) {
-                Text(text = stringResource(Res.string.shop_menu_delete_back))
+                Text(
+                    text = stringResource(Res.string.shop_menu_delete_back),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
