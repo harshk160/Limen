@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -30,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,6 +39,7 @@ import io.github.harshk160.limen.core.domain.ShopStatus
 import io.github.harshk160.limen.core.dto.ShopDto
 import io.github.harshk160.limen.designsystem.components.Divider
 import io.github.harshk160.limen.designsystem.theme.AppTheme
+import io.github.harshk160.limen.designsystem.theme.StatusColorPair
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_empty
 import io.github.harshk160.limen.generated.resources.buyer_shop_list_loading
@@ -117,7 +117,7 @@ fun ShopListScreen(
             modifier =
             Modifier
                 .fillMaxWidth()
-                .background(AppTheme.colors.surfaceContainer)
+                .background(AppTheme.colors.surface)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -137,15 +137,16 @@ fun ShopListScreen(
         Divider()
 
         AnimatedVisibility(visible = uiState.isServerUnreachable) {
+            val warning = AppTheme.statusColors.warning
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = AppTheme.colors.status.errorContainer,
+                color = warning.container,
             ) {
                 Text(
                     text = stringResource(Res.string.buyer_shop_list_unreachable),
                     style = AppTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = AppTheme.colors.status.error,
+                    color = warning.content,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -210,10 +211,11 @@ private fun ShopListTopBar(
     onLogout: () -> Unit,
 ) {
     val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+    val actionColors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -222,8 +224,7 @@ private fun ShopListTopBar(
         ) {
             Text(
                 text = stringResource(Res.string.buyer_shop_list_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h2,
                 color = AppTheme.colors.text.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -243,27 +244,33 @@ private fun ShopListTopBar(
                     onClick = onRefresh,
                     enabled = !isRefreshing,
                     contentPadding = compactPadding,
+                    colors = actionColors,
                 ) {
                     Text(
                         text = stringResource(Res.string.buyer_shop_list_refresh),
+                        style = AppTheme.typography.button,
                         maxLines = 1,
                     )
                 }
                 TextButton(
                     onClick = onMyOrders,
                     contentPadding = compactPadding,
+                    colors = actionColors,
                 ) {
                     Text(
                         text = stringResource(Res.string.buyer_shop_list_my_orders),
+                        style = AppTheme.typography.button,
                         maxLines = 1,
                     )
                 }
                 TextButton(
                     onClick = onLogout,
                     contentPadding = compactPadding,
+                    colors = actionColors,
                 ) {
                     Text(
                         text = stringResource(Res.string.buyer_shop_list_logout),
+                        style = AppTheme.typography.button,
                         maxLines = 1,
                     )
                 }
@@ -280,9 +287,9 @@ private fun ShopListCard(
     val shop = item.shop
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -295,8 +302,7 @@ private fun ShopListCard(
             ) {
                 Text(
                     text = shop.name,
-                    style = AppTheme.typography.h6,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h3,
                     color = AppTheme.colors.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -341,18 +347,17 @@ fun BuyerShopStatusTag(
     status: ShopStatus,
     modifier: Modifier = Modifier,
 ) {
-    val (containerColor, contentColor) = buyerShopStatusColors(status)
+    val statusPair = buyerShopStatusColors(status)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
-        color = containerColor,
+        shape = AppTheme.shapes.small,
+        color = statusPair.container,
     ) {
         Text(
             text = stringResource(buyerShopStatusLabelRes(status)),
-            style = AppTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = AppTheme.typography.badge,
+            color = statusPair.content,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
@@ -364,15 +369,10 @@ fun buyerShopStatusLabelRes(status: ShopStatus): StringResource = when (status) 
 }
 
 @Composable
-private fun buyerShopStatusColors(status: ShopStatus): Pair<Color, Color> = when (status) {
-    ShopStatus.ACCEPTING ->
-        AppTheme.colors.primary.copy(alpha = 0.14f) to AppTheme.colors.primary
-
-    ShopStatus.RUSH ->
-        AppTheme.colors.status.warningContainer to AppTheme.colors.status.warning
-
-    ShopStatus.PAUSED ->
-        AppTheme.colors.status.errorContainer to AppTheme.colors.status.error
+private fun buyerShopStatusColors(status: ShopStatus): StatusColorPair = when (status) {
+    ShopStatus.ACCEPTING -> AppTheme.statusColors.success
+    ShopStatus.RUSH -> AppTheme.statusColors.warning
+    ShopStatus.PAUSED -> AppTheme.statusColors.error
 }
 
 @Preview

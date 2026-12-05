@@ -12,14 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -41,6 +40,7 @@ import io.github.harshk160.limen.data.cart.Cart
 import io.github.harshk160.limen.data.cart.CartLine
 import io.github.harshk160.limen.data.cart.CartReorderNotice
 import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_back
@@ -109,7 +109,7 @@ fun CartScreen(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = AppTheme.colors.surfaceContainer,
+            color = AppTheme.colors.surface,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -118,14 +118,17 @@ fun CartScreen(
                 TextButton(
                     onClick = onBack,
                     enabled = !uiState.isPlacingOrder,
+                    colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
                 ) {
-                    Text(text = stringResource(Res.string.buyer_back))
+                    Text(
+                        text = stringResource(Res.string.buyer_back),
+                        style = AppTheme.typography.button,
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(Res.string.buyer_cart_title),
-                    style = AppTheme.typography.h6,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h2,
                     color = AppTheme.colors.text.primary,
                 )
             }
@@ -135,9 +138,10 @@ fun CartScreen(
 
         AnimatedVisibility(visible = uiState.placeOrderError != null) {
             uiState.placeOrderError?.let { error ->
+                val errorPair = AppTheme.statusColors.error
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = AppTheme.colors.status.errorContainer,
+                    color = errorPair.container,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -148,13 +152,13 @@ fun CartScreen(
                             text = resolvePlaceOrderErrorText(error),
                             style = AppTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = AppTheme.colors.status.error,
+                            color = errorPair.content,
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
                         TextButton(onClick = { onUiEvent(CartUiEvent.DismissError) }) {
                             Text(
                                 text = stringResource(Res.string.shop_dashboard_dismiss),
-                                color = AppTheme.colors.status.error,
+                                color = errorPair.content,
                             )
                         }
                     }
@@ -177,16 +181,15 @@ fun CartScreen(
                         style = AppTheme.typography.bodyMedium,
                         color = AppTheme.colors.text.secondary,
                     )
-                    Button(
+                    LimenPrimaryButton(
                         onClick = onBrowseShops,
-                        shape = RoundedCornerShape(8.dp),
-                        colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primary,
-                            contentColor = AppTheme.colors.onPrimary,
-                        ),
+                        shape = AppTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(text = stringResource(Res.string.buyer_cart_back_to_shops))
+                        Text(
+                            text = stringResource(Res.string.buyer_cart_back_to_shops),
+                            style = AppTheme.typography.button,
+                        )
                     }
                 }
             }
@@ -199,8 +202,7 @@ fun CartScreen(
                 item(key = "shop_header") {
                     Text(
                         text = uiState.shopName,
-                        style = AppTheme.typography.h5,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTheme.typography.h2,
                         color = AppTheme.colors.text.primary,
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
@@ -237,11 +239,12 @@ fun CartScreen(
 
 @Composable
 private fun CartReorderNoticeCard(notice: CartReorderNotice) {
+    val warning = AppTheme.statusColors.warning
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = AppTheme.colors.status.warningContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.status.warning.copy(alpha = 0.45f)),
+        shape = AppTheme.shapes.large,
+        color = warning.container,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -252,7 +255,7 @@ private fun CartReorderNoticeCard(notice: CartReorderNotice) {
                     text = stringResource(Res.string.buyer_cart_reorder_prices_changed),
                     style = AppTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = AppTheme.colors.status.warning,
+                    color = warning.content,
                 )
             }
             if (notice.skippedItemNames.isNotEmpty()) {
@@ -264,7 +267,7 @@ private fun CartReorderNoticeCard(notice: CartReorderNotice) {
                     ),
                     style = AppTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = AppTheme.colors.status.warning,
+                    color = warning.content,
                 )
             }
         }
@@ -281,12 +284,12 @@ private fun CartLineRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.45f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -300,8 +303,7 @@ private fun CartLineRow(
                 ) {
                     Text(
                         text = line.name,
-                        style = AppTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.subheading,
                         color = AppTheme.colors.text.primary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -315,8 +317,7 @@ private fun CartLineRow(
 
                 Text(
                     text = line.lineTotal.format(),
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.price,
                     color = AppTheme.colors.text.primary,
                 )
             }
@@ -335,10 +336,11 @@ private fun CartLineRow(
                 TextButton(
                     onClick = onRemove,
                     enabled = controlsEnabled,
+                    colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.status.error),
                 ) {
                     Text(
                         text = stringResource(Res.string.buyer_cart_remove),
-                        color = AppTheme.colors.status.error,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
@@ -355,7 +357,7 @@ private fun CartSummaryFooter(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -386,16 +388,11 @@ private fun CartSummaryFooter(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Button(
+            LimenPrimaryButton(
                 onClick = onPlaceOrder,
                 enabled = isPlaceOrderEnabled,
-                shape = RoundedCornerShape(10.dp),
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = AppTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 if (isPlacingOrder) {
                     CircularProgressIndicator(
@@ -406,12 +403,12 @@ private fun CartSummaryFooter(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = stringResource(Res.string.buyer_cart_placing_order),
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.button,
                     )
                 } else {
                     Text(
                         text = stringResource(Res.string.buyer_cart_place_order),
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTheme.typography.button,
                     )
                 }
             }
@@ -432,13 +429,12 @@ private fun AmountRow(
     ) {
         Text(
             text = label,
-            style = if (emphasized) AppTheme.typography.bodyMedium else AppTheme.typography.bodySmall,
-            fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Normal,
+            style = if (emphasized) AppTheme.typography.subheading else AppTheme.typography.bodySmall,
             color = if (emphasized) AppTheme.colors.text.primary else AppTheme.colors.text.secondary,
         )
         Text(
             text = value,
-            style = if (emphasized) AppTheme.typography.bodyMedium else AppTheme.typography.bodySmall,
+            style = if (emphasized) AppTheme.typography.price else AppTheme.typography.bodySmall,
             fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
             color = AppTheme.colors.text.primary,
         )

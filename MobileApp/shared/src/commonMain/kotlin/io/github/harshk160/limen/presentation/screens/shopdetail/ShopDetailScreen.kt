@@ -3,6 +3,10 @@ package io.github.harshk160.limen.presentation.screens.shopdetail
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -19,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +49,8 @@ import io.github.harshk160.limen.data.cart.Cart
 import io.github.harshk160.limen.data.cart.CartLine
 import io.github.harshk160.limen.data.cart.CartStore
 import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.components.LimenDefaults
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_back
@@ -141,8 +147,14 @@ fun ShopDetailScreen(
                             style = AppTheme.typography.bodyMedium,
                             color = AppTheme.colors.status.error,
                         )
-                        Button(onClick = { onUiEvent(ShopDetailUiEvent.Retry) }) {
-                            Text(text = stringResource(Res.string.buyer_retry))
+                        LimenPrimaryButton(
+                            onClick = { onUiEvent(ShopDetailUiEvent.Retry) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.buyer_retry),
+                                style = AppTheme.typography.button,
+                            )
                         }
                     }
                 }
@@ -158,24 +170,26 @@ fun ShopDetailScreen(
                 }
 
                 AnimatedVisibility(visible = uiState.isShopPaused) {
+                    val errorPair = AppTheme.statusColors.error
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = AppTheme.colors.status.errorContainer,
+                        color = errorPair.container,
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_shop_detail_paused_banner),
                             style = AppTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = AppTheme.colors.status.error,
+                            color = errorPair.content,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
                 }
 
                 AnimatedVisibility(visible = uiState.isMaxDistinctLinesErrorVisible) {
+                    val errorPair = AppTheme.statusColors.error
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = AppTheme.colors.status.errorContainer,
+                        color = errorPair.container,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -185,13 +199,13 @@ fun ShopDetailScreen(
                             Text(
                                 text = stringResource(Res.string.buyer_cart_max_lines),
                                 style = AppTheme.typography.bodySmall,
-                                color = AppTheme.colors.status.error,
+                                color = errorPair.content,
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(onClick = { onUiEvent(ShopDetailUiEvent.DismissLimitMessage) }) {
                                 Text(
                                     text = stringResource(Res.string.shop_dashboard_dismiss),
-                                    color = AppTheme.colors.status.error,
+                                    color = errorPair.content,
                                 )
                             }
                         }
@@ -232,7 +246,6 @@ fun ShopDetailScreen(
 
         val cartAmounts = uiState.cart.amounts
         if (!uiState.cart.isEmpty && cartAmounts != null) {
-            Divider()
             BottomCartBar(
                 itemCount = uiState.cart.itemCount,
                 formattedTotal = cartAmounts.customerPays.format(),
@@ -257,20 +270,25 @@ private fun ShopDetailTopBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) {
-                Text(text = stringResource(Res.string.buyer_back))
+            TextButton(
+                onClick = onBack,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_back),
+                    style = AppTheme.typography.button,
+                )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = title,
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h2,
                 color = AppTheme.colors.text.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -287,7 +305,7 @@ private fun ShopDetailHeader(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -300,8 +318,7 @@ private fun ShopDetailHeader(
             ) {
                 Text(
                     text = shop.name,
-                    style = AppTheme.typography.h5,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h2,
                     color = AppTheme.colors.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -353,9 +370,9 @@ private fun MenuItemRow(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.45f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -366,13 +383,12 @@ private fun MenuItemRow(
                 modifier =
                 Modifier
                     .size(42.dp)
-                    .background(AppTheme.colors.primary.copy(alpha = 0.14f), CircleShape),
+                    .background(AppTheme.colors.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = initial,
-                    style = AppTheme.typography.h6,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h3,
                     color = AppTheme.colors.primary,
                 )
             }
@@ -383,29 +399,27 @@ private fun MenuItemRow(
             ) {
                 Text(
                     text = item.name,
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTheme.typography.subheading,
                     color = AppTheme.colors.text.primary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = item.price.format(),
-                    style = AppTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = AppTheme.colors.text.secondary,
+                    style = AppTheme.typography.price,
+                    color = AppTheme.colors.text.primary,
                 )
             }
 
             when {
                 !item.available -> {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = AppTheme.colors.background,
+                        shape = AppTheme.shapes.small,
+                        color = AppTheme.colors.surfaceVariant,
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_menu_unavailable),
-                            style = AppTheme.typography.bodySmall,
+                            style = AppTheme.typography.badge,
                             color = AppTheme.colors.text.secondary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
@@ -422,22 +436,22 @@ private fun MenuItemRow(
                 }
 
                 else -> {
+                    val addInteraction = remember { MutableInteractionSource() }
+                    val isPressed by addInteraction.collectIsPressedAsState()
+                    val isHovered by addInteraction.collectIsHoveredAsState()
+
                     Button(
                         onClick = onAdd,
                         enabled = controlsEnabled,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                        colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primary,
-                            contentColor = AppTheme.colors.onPrimary,
-                        ),
-                        modifier = Modifier.height(36.dp),
+                        shape = AppTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        colors = LimenDefaults.compactAddButtonColors(active = isPressed || isHovered),
+                        interactionSource = addInteraction,
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.buyer_menu_add),
-                            style = AppTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     }
                 }
@@ -462,24 +476,28 @@ fun QuantityStepper(
         OutlinedButton(
             onClick = onDecrement,
             enabled = enabled,
-            shape = RoundedCornerShape(6.dp),
+            shape = AppTheme.shapes.small,
+            border = LimenDefaults.secondaryButtonBorder(enabled = enabled),
+            colors = LimenDefaults.secondaryButtonColors(),
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(36.dp),
         ) {
             Text(text = "−", fontWeight = FontWeight.Bold)
         }
         Text(
             text = quantity.toString(),
-            style = AppTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
+            style = AppTheme.typography.subheading,
             color = AppTheme.colors.text.primary,
         )
+        val canIncrement = enabled && quantity < CartStore.MAX_LINE_QUANTITY
         OutlinedButton(
             onClick = onIncrement,
-            enabled = enabled && quantity < CartStore.MAX_LINE_QUANTITY,
-            shape = RoundedCornerShape(6.dp),
+            enabled = canIncrement,
+            shape = AppTheme.shapes.small,
+            border = LimenDefaults.secondaryButtonBorder(enabled = canIncrement),
+            colors = LimenDefaults.secondaryButtonColors(),
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(36.dp),
         ) {
             Text(text = "+", fontWeight = FontWeight.Bold)
         }
@@ -499,33 +517,32 @@ private fun BottomCartBar(
             stringResource(Res.string.buyer_cart_bar_many, itemCount, formattedTotal)
         }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+    Box(
+        modifier =
+        Modifier
+            .fillMaxWidth()
+            .background(AppTheme.colors.background)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        Surface(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onViewCart),
+            shape = AppTheme.shapes.cartBar,
+            color = AppTheme.colors.primary,
         ) {
-            Text(
-                text = summaryText,
-                style = AppTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = AppTheme.colors.text.primary,
-            )
-            Button(
-                onClick = onViewCart,
-                shape = RoundedCornerShape(8.dp),
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
+                    text = summaryText,
+                    style = AppTheme.typography.subheading,
+                    color = AppTheme.colors.onPrimary,
+                )
+                Text(
                     text = stringResource(Res.string.buyer_cart_bar_view),
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTheme.typography.button,
+                    color = AppTheme.colors.onPrimary,
                 )
             }
         }
@@ -540,34 +557,42 @@ private fun CrossShopConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.buyer_cross_shop_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
             Text(
                 text = stringResource(Res.string.buyer_cross_shop_message, existingShopName),
                 style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.text.secondary,
             )
         },
         confirmButton = {
-            Button(
+            LimenPrimaryButton(
                 onClick = onConfirm,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(text = stringResource(Res.string.buyer_cross_shop_confirm))
+                Text(
+                    text = stringResource(Res.string.buyer_cross_shop_confirm),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.buyer_cross_shop_keep))
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_cross_shop_keep),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
