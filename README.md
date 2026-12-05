@@ -10,7 +10,11 @@ Limen is my entry for the Kotlin Multiplatform Contest 2026/27. It is a working 
 | Shop counter app | **Windows desktop** (Compose Multiplatform, JVM) | live order board, new-order alert, approve/reject, prepare/ready, enter the pickup OTP, shop status, menu management (add, edit name/price, mark unavailable, delete) |
 | Backend | **JVM** (Ktor) | accounts and JWT login, shops and menus, the order and payment state machines, timeouts, OTP, settlement records |
 
-<!-- TODO(owner): add 3–4 screenshots of YOUR OWN screens (buyer shop list, order status, shop order board) under docs/img/ and link them here. Do not include screenshots of third-party payment apps. -->
+| Buyer (Android) | Shop counter (Windows) |
+|---|---|
+| ![Shops](docs/img/buyer-shops.png) | ![Orders](docs/img/shop-orders.png) |
+| ![Payment panel](docs/img/buyer-payment-demo.png) | ![Menu](docs/img/shop-menu.png) |
+| ![Pickup code](docs/img/buyer-pickup-code.png) | |
 
 **Demo video (3–5 min):** <!-- TODO(owner): paste the link -->
 
