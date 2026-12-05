@@ -47,6 +47,13 @@ enum class PaymentPanelKind {
     REFUNDED,
 }
 
+enum class PaymentPanelTone {
+    WARNING,
+    INFO,
+    SUCCESS,
+    ERROR,
+}
+
 fun mapOrderStatusToProgress(status: OrderStatus): OrderProgressDisplay = when (status) {
     OrderStatus.CREATED ->
         OrderProgressDisplay.Stepper(
@@ -124,6 +131,28 @@ fun mapPaymentToPanelKind(payment: PaymentDto): PaymentPanelKind = if (payment.r
         PaymentStatus.REFUNDED -> PaymentPanelKind.REFUNDED
     }
 }
+
+fun mapPaymentPanelTone(kind: PaymentPanelKind): PaymentPanelTone = when (kind) {
+    PaymentPanelKind.CREATED,
+    PaymentPanelKind.PENDING,
+    PaymentPanelKind.PAYMENT_REPORTED,
+    PaymentPanelKind.VERIFICATION_PENDING,
+    PaymentPanelKind.UNKNOWN,
+    -> PaymentPanelTone.WARNING
+
+    PaymentPanelKind.VERIFIED,
+    PaymentPanelKind.REFUNDED,
+    -> PaymentPanelTone.SUCCESS
+
+    PaymentPanelKind.PAYMENT_FAILED,
+    PaymentPanelKind.LATE_PAYMENT_ATTENTION,
+    -> PaymentPanelTone.ERROR
+
+    PaymentPanelKind.REFUND_PENDING -> PaymentPanelTone.INFO
+}
+
+fun mapPaymentTone(payment: PaymentDto): PaymentPanelTone =
+    mapPaymentPanelTone(mapPaymentToPanelKind(payment))
 
 sealed interface OrderStatusActionMessage {
     data object OrderJustChanged : OrderStatusActionMessage
