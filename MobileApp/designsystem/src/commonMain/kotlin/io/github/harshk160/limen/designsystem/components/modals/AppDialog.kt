@@ -112,10 +112,10 @@ fun AppDialog(
             modifier = Modifier.fillMaxWidth(0.8f),
             colors =
             CardDefaults.cardColors(
-                containerColor = AppTheme.colors.surfaceContainer,
+                containerColor = AppTheme.colors.surfaceElevated,
                 contentColor = AppTheme.colors.text.primary,
             ),
-            shape = RoundedCornerShape(16.dp),
+            shape = AppTheme.shapes.extraLarge,
         ) {
             Column(
                 modifier =
@@ -153,7 +153,7 @@ fun AppDialog(
                                 Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(AppTheme.colors.outline)
+                                    .background(AppTheme.colors.surfaceVariant)
                                     .clickable {
                                         onDismiss()
                                     }.padding(6.dp),
@@ -189,7 +189,7 @@ fun AppDialog(
                         AppButton(
                             btnDismissText,
                             onClick = { onDismiss() },
-                            style = ButtonStyle.ALTERNATIVE,
+                            style = ButtonStyle.SECONDARY,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -250,9 +250,7 @@ internal fun AppDialogPreview() {
     PreviewHelper {
         var dialogType by remember { mutableStateOf<DialogType?>(null) }
         androidx.compose.material3.Button(
-            onClick = {
-                dialogType = DialogType.INFO
-            },
+            onClick = { dialogType = DialogType.INFO },
             colors =
             ButtonDefaults.buttonColors(
                 containerColor = AppTheme.colors.status.infoContainer,
@@ -262,9 +260,7 @@ internal fun AppDialogPreview() {
             Text("Show Info Dialog")
         }
         androidx.compose.material3.Button(
-            onClick = {
-                dialogType = DialogType.ERROR
-            },
+            onClick = { dialogType = DialogType.ERROR },
             colors =
             ButtonDefaults.buttonColors(
                 containerColor = AppTheme.colors.status.errorContainer,
@@ -278,12 +274,8 @@ internal fun AppDialogPreview() {
             AppDialog(
                 type = it,
                 text = "App Dialog Body text",
-                onDismiss = {
-                    dialogType = null
-                },
-                onConfirm = {
-                    dialogType = null
-                },
+                onDismiss = { dialogType = null },
+                onConfirm = { dialogType = null },
             )
         }
     }

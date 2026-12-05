@@ -1,7 +1,11 @@
 package io.github.harshk160.limen.designsystem.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +44,7 @@ import org.jetbrains.compose.resources.painterResource
 
 enum class ButtonStyle {
     PRIMARY,
+    SECONDARY,
     ALTERNATIVE,
     TEXT,
 }
@@ -45,10 +52,10 @@ enum class ButtonStyle {
 enum class ButtonSize(
     val value: Dp,
 ) {
-    LARGE(65.dp),
-    MEDIUM(58.dp),
-    SMALL(50.dp),
-    EXTRA_SMALL(43.dp),
+    LARGE(56.dp),
+    MEDIUM(48.dp),
+    SMALL(44.dp),
+    EXTRA_SMALL(40.dp),
 }
 
 @Composable
@@ -61,32 +68,62 @@ fun AppButton(
     enabled: Boolean = true,
     startIcon: DrawableResource? = null,
     endIcon: DrawableResource? = null,
-    shape: Shape = CircleShape,
+    shape: Shape = AppTheme.shapes.medium,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isActive = isPressed || isHovered
+
     val iconSize =
         when (size) {
-            ButtonSize.LARGE -> 24.dp
+            ButtonSize.LARGE -> 22.dp
             ButtonSize.MEDIUM -> 20.dp
             ButtonSize.SMALL -> 16.dp
-            ButtonSize.EXTRA_SMALL -> 12.dp
+            ButtonSize.EXTRA_SMALL -> 14.dp
         }
 
     val buttonColors =
         ButtonDefaults.buttonColors(
             containerColor =
             when (style) {
-                ButtonStyle.PRIMARY -> AppTheme.colors.primary
-                ButtonStyle.ALTERNATIVE -> AppTheme.colors.alternative
+                ButtonStyle.PRIMARY ->
+                    if (isActive) AppTheme.colors.primaryDark else AppTheme.colors.primary
+
+                ButtonStyle.SECONDARY -> Color.Transparent
+
+                ButtonStyle.ALTERNATIVE -> AppTheme.colors.primaryContainer
+
                 ButtonStyle.TEXT -> Color.Transparent
             },
             contentColor =
             when (style) {
                 ButtonStyle.PRIMARY -> AppTheme.colors.onPrimary
-                ButtonStyle.ALTERNATIVE -> AppTheme.colors.onAlternative
+                ButtonStyle.SECONDARY -> AppTheme.colors.primary
+                ButtonStyle.ALTERNATIVE -> AppTheme.colors.primary
                 ButtonStyle.TEXT -> AppTheme.colors.primary
             },
+            disabledContainerColor =
+            when (style) {
+                ButtonStyle.SECONDARY,
+                ButtonStyle.TEXT,
+                -> Color.Transparent
+
+                ButtonStyle.PRIMARY,
+                ButtonStyle.ALTERNATIVE,
+                -> AppTheme.colors.disabledSurface
+            },
+            disabledContentColor = AppTheme.colors.text.disabled,
         )
+
+    val border: BorderStroke? =
+        if (style == ButtonStyle.SECONDARY) {
+            LimenDefaults.secondaryButtonBorder(enabled = enabled)
+        } else {
+            null
+        }
+
     if (isLoading) {
         Box(
             modifier = modifier.height(size.value),
@@ -102,7 +139,9 @@ fun AppButton(
                 .heightIn(min = size.value)
                 .clip(shape),
             shape = shape,
+            border = border,
             colors = buttonColors,
+            interactionSource = interactionSource,
             onClick = { onClick() },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,16 +151,15 @@ fun AppButton(
                         painter = painterResource(it),
                         contentDescription = null,
                     )
-                    Spacer(modifier = Modifier.width(AppTheme.spacing.horizontalItemSpacing))
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.defaultSpacing))
                 }
                 Text(
                     text = text,
-                    fontWeight = FontWeight.Bold,
-                    style = AppTheme.typography.bodyLarge,
+                    style = AppTheme.typography.button,
                 )
 
                 endIcon?.let {
-                    Spacer(modifier = Modifier.width(AppTheme.spacing.horizontalItemSpacing))
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.defaultSpacing))
                     Icon(
                         modifier = Modifier.size(iconSize),
                         painter = painterResource(it),
@@ -154,7 +192,7 @@ fun CircularActionButton(
                 .clip(CircleShape)
                 .clickable {
                     if (!isLoading) onClick()
-                }.background(AppTheme.colors.outline),
+                }.background(AppTheme.colors.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             if (isLoading) {
@@ -187,17 +225,12 @@ internal fun AppButtonPreviews() {
     PreviewHelper {
         AppButton("Primary Enabled", style = ButtonStyle.PRIMARY, onClick = {})
         AppButton("Primary Disabled", style = ButtonStyle.PRIMARY, onClick = {}, enabled = false)
+        AppButton("Secondary Outlined", style = ButtonStyle.SECONDARY, onClick = {})
         AppButton(
             "PrimaryIconOnLeft",
             style = ButtonStyle.PRIMARY,
             onClick = {},
             startIcon = UiRes.drawable.ic_crown,
-        )
-        AppButton(
-            "PrimaryIconOnRight",
-            style = ButtonStyle.PRIMARY,
-            onClick = {},
-            endIcon = UiRes.drawable.ic_crown,
         )
         AppButton("Alternative Enabled", style = ButtonStyle.ALTERNATIVE, onClick = {})
 
@@ -207,7 +240,5 @@ internal fun AppButtonPreviews() {
             text = "Delete",
             iconTint = AppTheme.colors.status.error,
         )
-        CircularActionButton(icon = UiRes.drawable.ic_crown, text = "Action Button Long Text")
-        CircularActionButton(icon = UiRes.drawable.ic_crown)
     }
 }

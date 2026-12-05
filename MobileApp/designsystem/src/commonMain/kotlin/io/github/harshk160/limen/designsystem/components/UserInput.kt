@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +50,7 @@ fun UserInput(
     label: String = "",
     startIconSize: Dp = 20.dp,
     endIconSize: Dp = 20.dp,
-    shape: Shape = RoundedCornerShape(10.dp),
+    shape: Shape = AppTheme.shapes.medium,
     enabled: Boolean = true,
     readOnly: Boolean = false,
     startIcon: DrawableResource? = null,
@@ -71,9 +69,8 @@ fun UserInput(
 
     val backgroundColor by animateColorAsState(
         when {
-            readOnly -> AppTheme.colors.textInput.readOnlyBackground
-            enabled && isFocused && !readOnly -> AppTheme.colors.alternative
             !enabled -> AppTheme.colors.textInput.disabledBackground
+            readOnly -> AppTheme.colors.textInput.readOnlyBackground
             else -> AppTheme.colors.textInput.background
         },
         animationSpec = tween(),
@@ -81,11 +78,13 @@ fun UserInput(
 
     val borderColor by animateColorAsState(
         when {
+            !enabled -> AppTheme.colors.outline
             isFocused && !readOnly -> AppTheme.colors.primary
-            else -> Color.Transparent
+            else -> AppTheme.colors.outlineStrong
         },
         animationSpec = tween(),
     )
+    val borderWidth = if (isFocused && enabled && !readOnly) 1.5.dp else 1.dp
 
     val textIconColor by animateColorAsState(
         when (enabled) {
@@ -103,11 +102,9 @@ fun UserInput(
             modifier =
             Modifier
                 .clip(shape)
-                .border(2.dp, borderColor, shape)
-                .background(
-                    color = backgroundColor,
-                    shape = shape,
-                ).padding(vertical = 18.dp, horizontal = 20.dp),
+                .background(color = backgroundColor, shape = shape)
+                .border(borderWidth, borderColor, shape)
+                .padding(vertical = 14.dp, horizontal = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 startIcon?.let {
@@ -130,12 +127,12 @@ fun UserInput(
                     keyboardOptions = keyboardOptions,
                     keyboardActions = keyboardActions,
                     textStyle =
-                    AppTheme.typography.bodyExtraLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
+                    AppTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Normal,
                         color = textIconColor,
                     ),
                     value = value,
-                    cursorBrush = SolidColor(AppTheme.colors.text.primary),
+                    cursorBrush = SolidColor(AppTheme.colors.primary),
                     interactionSource = interactionSource,
                     onValueChange = { text ->
                         if (maxChars == null) {
@@ -150,7 +147,7 @@ fun UserInput(
                         if (value.isEmpty()) {
                             Text(
                                 text = label,
-                                style = AppTheme.typography.bodyExtraLarge,
+                                style = AppTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Normal,
                                 color = AppTheme.colors.textInput.placeholder,
                             )
@@ -175,8 +172,6 @@ fun UserInput(
             }
         }
 
-        // Helper row: tip + char counter
-
         if (maxChars != null || helperText != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -188,7 +183,6 @@ fun UserInput(
                     style = AppTheme.typography.bodySmall,
                     color = AppTheme.colors.text.secondary,
                 )
-                // Only show the counter when there's a real limit (avoids rendering "0/null").
                 if (maxChars != null) {
                     Text(
                         text = "${value.length}/$maxChars",
@@ -208,36 +202,15 @@ internal fun UserInputPreview() {
         var text by remember { mutableStateOf("") }
         UserInput(
             value = text,
-            onValueChange = {
-                text = it
-            },
-            label = "PlaceHolder",
-            startIcon = null,
+            onValueChange = { text = it },
+            label = "Placeholder",
         )
-
-        UserInput(
-            value = text,
-            onValueChange = {
-                text = it
-            },
-            endIcon = UiRes.drawable.ic_crown,
-            label = "",
-        )
-
         UserInput(
             value = "Disabled Text",
             onValueChange = {},
             enabled = false,
             startIcon = UiRes.drawable.ic_crown,
             label = "Disabled",
-        )
-
-        UserInput(
-            value = "ReadOnly Text",
-            onValueChange = {},
-            startIcon = UiRes.drawable.ic_crown,
-            readOnly = true,
-            label = "ReadyOnlyText",
         )
     }
 }
