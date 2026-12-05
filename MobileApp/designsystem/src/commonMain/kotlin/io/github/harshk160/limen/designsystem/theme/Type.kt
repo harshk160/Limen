@@ -5,50 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import io.github.harshk160.limen.designsystem.generated.resources.UiRes
-import io.github.harshk160.limen.designsystem.generated.resources.poppins_bold
-import io.github.harshk160.limen.designsystem.generated.resources.poppins_medium
-import io.github.harshk160.limen.designsystem.generated.resources.poppins_regular
-import io.github.harshk160.limen.designsystem.generated.resources.poppins_semibold
-import org.jetbrains.compose.resources.Font
 
-private val fontFamily
-    @Composable get() =
-        FontFamily(
-            Font(
-                UiRes.font.poppins_regular,
-                FontWeight.Normal,
-                FontStyle.Normal,
-            ),
-            Font(
-                UiRes.font.poppins_medium,
-                FontWeight.Medium,
-                FontStyle.Normal,
-            ),
-            Font(
-                UiRes.font.poppins_semibold,
-                FontWeight.SemiBold,
-                FontStyle.Normal,
-            ),
-            Font(
-                UiRes.font.poppins_bold,
-                FontWeight.Bold,
-                FontStyle.Normal,
-            ),
-        )
+internal expect val isDesktopTypography: Boolean
 
-/**
- * App typography values
- * @param h2: Used for example app name in splash screen
- * @param h3: h3 can be used in screens like big title, where it is like one part of screen.
- * For example, in Forgot Password screen or OnBoarding Screen title, this big text can use h3
- *
- * @param h4: Most used title. For example toolbar title, card title, dialog title, etc.
- * @param h5: Mostly used in section titles
- */
+private val displayFontFamily: FontFamily = FontFamily.Default
+private val bodyFontFamily: FontFamily = FontFamily.Default
+
 @Immutable
 class AppTypography(
     val h1: TextStyle,
@@ -57,126 +21,153 @@ class AppTypography(
     val h4: TextStyle,
     val h5: TextStyle,
     val h6: TextStyle,
+    val subheading: TextStyle,
     val bodyExtraLarge: TextStyle,
     val bodyLarge: TextStyle,
     val bodyMedium: TextStyle,
     val bodySmall: TextStyle,
     val bodyExtraSmall: TextStyle,
+    val price: TextStyle,
+    val button: TextStyle,
+    val badge: TextStyle,
 )
 
-// Default Material 3 typography values
-private val baseline = Typography()
-
-val MaterialThemAppTypography
-    @Composable
-    get() =
-        Typography(
-            displayLarge = baseline.displayLarge.copy(fontFamily = fontFamily),
-            displayMedium = baseline.displayMedium.copy(fontFamily = fontFamily),
-            displaySmall = baseline.displaySmall.copy(fontFamily = fontFamily),
-            headlineLarge = baseline.headlineLarge.copy(fontFamily = fontFamily),
-            headlineMedium = baseline.headlineMedium.copy(fontFamily = fontFamily),
-            headlineSmall = baseline.headlineSmall.copy(fontFamily = fontFamily),
-            titleLarge = baseline.titleLarge.copy(fontFamily = fontFamily),
-            titleMedium = baseline.titleMedium.copy(fontFamily = fontFamily),
-            titleSmall = baseline.titleSmall.copy(fontFamily = fontFamily),
-            bodyLarge = baseline.bodyLarge.copy(fontFamily = fontFamily),
-            bodyMedium = baseline.bodyMedium.copy(fontFamily = fontFamily),
-            bodySmall = baseline.bodySmall.copy(fontFamily = fontFamily),
-            labelLarge = baseline.labelLarge.copy(fontFamily = fontFamily),
-            labelMedium = baseline.labelMedium.copy(fontFamily = fontFamily),
-            labelSmall = baseline.labelSmall.copy(fontFamily = fontFamily),
+private fun buildAppTypography(desktop: Boolean): AppTypography {
+    val h1Style =
+        TextStyle(
+            fontFamily = displayFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (desktop) 28.sp else 24.sp,
+            lineHeight = if (desktop) 36.sp else 32.sp,
+            letterSpacing = (-0.5).sp,
+        )
+    val h2Style =
+        TextStyle(
+            fontFamily = displayFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (desktop) 20.sp else 18.sp,
+            lineHeight = if (desktop) 28.sp else 24.sp,
+            letterSpacing = (-0.2).sp,
+        )
+    val h3Style =
+        TextStyle(
+            fontFamily = displayFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (desktop) 17.sp else 16.sp,
+            lineHeight = if (desktop) 24.sp else 22.sp,
+            letterSpacing = 0.sp,
+        )
+    val subheadingStyle =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (desktop) 15.sp else 14.sp,
+            lineHeight = if (desktop) 22.sp else 20.sp,
+            letterSpacing = 0.1.sp,
+        )
+    val bodyStyle =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 14.sp,
+            lineHeight = if (desktop) 22.sp else 20.sp,
+            letterSpacing = 0.2.sp,
+        )
+    val priceStyle =
+        TextStyle(
+            fontFamily = displayFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (desktop) 16.sp else 15.sp,
+            lineHeight = if (desktop) 22.sp else 20.sp,
+            letterSpacing = 0.sp,
+        )
+    val buttonStyle =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.3.sp,
+        )
+    val badgeStyle =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (desktop) 12.sp else 11.sp,
+            lineHeight = if (desktop) 16.sp else 14.sp,
+            letterSpacing = 0.4.sp,
         )
 
-val appTypography
-    @Composable get() =
-        AppTypography(
-            h1 =
-            TextStyle(
-                fontFamily = fontFamily,
-                letterSpacing = 0.sp,
-                fontWeight = FontWeight.Bold,
-                fontSize = 48.sp,
-                lineHeight = 67.sp,
-            ),
-            h2 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 40.sp,
-                lineHeight = 56.sp,
-            ),
-            h3 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                lineHeight = 45.sp,
-            ),
-            h4 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                lineHeight = 34.sp,
-            ),
-            h5 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                lineHeight = 28.sp,
-            ),
-            h6 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                lineHeight = 25.sp,
-            ),
-            bodyExtraLarge =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 18.sp,
-                lineHeight = 29.sp,
-            ),
-            bodyLarge =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 16.sp,
-                lineHeight = 26.sp,
-            ),
-            bodyMedium =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-            ),
-            bodySmall =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 12.sp,
-                lineHeight = 19.sp,
-            ),
-            bodyExtraSmall =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 10.sp,
-                lineHeight = 16.sp,
-            ),
-        )
+    return AppTypography(
+        h1 = h1Style,
+        h2 = h2Style,
+        h3 = h3Style,
+        h4 = h2Style,
+        h5 = h3Style,
+        h6 = subheadingStyle,
+        subheading = subheadingStyle,
+        bodyExtraLarge =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            letterSpacing = 0.2.sp,
+        ),
+        bodyLarge =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+            letterSpacing = 0.2.sp,
+        ),
+        bodyMedium = bodyStyle,
+        bodySmall =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.2.sp,
+        ),
+        bodyExtraSmall =
+        TextStyle(
+            fontFamily = bodyFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 0.2.sp,
+        ),
+        price = priceStyle,
+        button = buttonStyle,
+        badge = badgeStyle,
+    )
+}
+
+private val resolvedAppTypography: AppTypography = buildAppTypography(desktop = isDesktopTypography)
+
+private val resolvedMaterialTypography: Typography =
+    Typography(
+        displayLarge = resolvedAppTypography.h1,
+        displayMedium = resolvedAppTypography.h1,
+        displaySmall = resolvedAppTypography.h2,
+        headlineLarge = resolvedAppTypography.h1,
+        headlineMedium = resolvedAppTypography.h2,
+        headlineSmall = resolvedAppTypography.h3,
+        titleLarge = resolvedAppTypography.h2,
+        titleMedium = resolvedAppTypography.h3,
+        titleSmall = resolvedAppTypography.subheading,
+        bodyLarge = resolvedAppTypography.bodyLarge,
+        bodyMedium = resolvedAppTypography.bodyMedium,
+        bodySmall = resolvedAppTypography.bodySmall,
+        labelLarge = resolvedAppTypography.button,
+        labelMedium = resolvedAppTypography.badge,
+        labelSmall = resolvedAppTypography.badge,
+    )
+
+val MaterialThemAppTypography: Typography
+    @Composable get() = resolvedMaterialTypography
+
+val appTypography: AppTypography
+    @Composable get() = resolvedAppTypography

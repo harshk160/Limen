@@ -7,11 +7,13 @@ import platform.UIKit.UIStatusBarStyleDarkContent
 import platform.UIKit.UIStatusBarStyleLightContent
 import platform.UIKit.setStatusBarStyle
 
+internal actual val isDesktopTypography: Boolean = false
+
 @Composable
 internal actual fun SystemAppearance(isDark: Boolean) {
     LaunchedEffect(isDark) {
         UIApplication.sharedApplication.setStatusBarStyle(
-            if (isDark) UIStatusBarStyleDarkContent else UIStatusBarStyleLightContent,
+            if (isDark) UIStatusBarStyleLightContent else UIStatusBarStyleDarkContent,
         )
     }
 }
