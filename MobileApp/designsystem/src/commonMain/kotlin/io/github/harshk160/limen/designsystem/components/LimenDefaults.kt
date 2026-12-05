@@ -24,118 +24,108 @@ import io.github.harshk160.limen.designsystem.theme.AppTheme
 
 object LimenDefaults {
     @Composable
-    fun primaryButtonColors(isPressedOrHovered: Boolean = false): ButtonColors =
-        ButtonDefaults.buttonColors(
-            containerColor = if (isPressedOrHovered) AppTheme.colors.primaryDark else AppTheme.colors.primary,
-            contentColor = AppTheme.colors.onPrimary,
-            disabledContainerColor = AppTheme.colors.disabledSurface,
-            disabledContentColor = AppTheme.colors.text.disabled,
-        )
+    fun primaryButtonColors(isPressedOrHovered: Boolean = false): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = if (isPressedOrHovered) AppTheme.colors.primaryDark else AppTheme.colors.primary,
+        contentColor = AppTheme.colors.onPrimary,
+        disabledContainerColor = AppTheme.colors.disabledSurface,
+        disabledContentColor = AppTheme.colors.text.disabled,
+    )
 
     @Composable
-    fun secondaryButtonColors(): ButtonColors =
-        ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.Transparent,
-            contentColor = AppTheme.colors.primary,
-            disabledContainerColor = Color.Transparent,
-            disabledContentColor = AppTheme.colors.text.disabled,
-        )
+    fun secondaryButtonColors(): ButtonColors = ButtonDefaults.outlinedButtonColors(
+        containerColor = Color.Transparent,
+        contentColor = AppTheme.colors.primary,
+        disabledContainerColor = Color.Transparent,
+        disabledContentColor = AppTheme.colors.text.disabled,
+    )
 
     @Composable
-    fun secondaryButtonBorder(enabled: Boolean = true): BorderStroke =
-        BorderStroke(
-            width = 1.5.dp,
-            color = if (enabled) AppTheme.colors.primary else AppTheme.colors.outline,
-        )
+    fun secondaryButtonBorder(enabled: Boolean = true): BorderStroke = BorderStroke(
+        width = 1.5.dp,
+        color = if (enabled) AppTheme.colors.primary else AppTheme.colors.outline,
+    )
 
     @Composable
-    fun destructiveButtonColors(): ButtonColors =
-        ButtonDefaults.buttonColors(
-            containerColor = AppTheme.colors.status.error,
-            contentColor = AppTheme.colors.onPrimary,
-            disabledContainerColor = AppTheme.colors.disabledSurface,
-            disabledContentColor = AppTheme.colors.text.disabled,
-        )
+    fun destructiveButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = AppTheme.colors.status.error,
+        contentColor = AppTheme.colors.onPrimary,
+        disabledContainerColor = AppTheme.colors.disabledSurface,
+        disabledContentColor = AppTheme.colors.text.disabled,
+    )
 
     @Composable
-    fun destructiveOutlinedButtonColors(): ButtonColors =
-        ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.Transparent,
-            contentColor = AppTheme.colors.status.error,
-            disabledContainerColor = Color.Transparent,
-            disabledContentColor = AppTheme.colors.text.disabled,
-        )
+    fun destructiveOutlinedButtonColors(): ButtonColors = ButtonDefaults.outlinedButtonColors(
+        containerColor = Color.Transparent,
+        contentColor = AppTheme.colors.status.error,
+        disabledContainerColor = Color.Transparent,
+        disabledContentColor = AppTheme.colors.text.disabled,
+    )
 
     @Composable
-    fun destructiveButtonBorder(enabled: Boolean = true): BorderStroke =
-        BorderStroke(
-            width = 1.5.dp,
-            color = if (enabled) AppTheme.colors.status.error else AppTheme.colors.outline,
-        )
+    fun destructiveButtonBorder(enabled: Boolean = true): BorderStroke = BorderStroke(
+        width = 1.5.dp,
+        color = if (enabled) AppTheme.colors.status.error else AppTheme.colors.outline,
+    )
 
     @Composable
-    fun compactAddButtonColors(active: Boolean = false): ButtonColors =
-        ButtonDefaults.buttonColors(
-            containerColor = if (active) AppTheme.colors.primary else AppTheme.colors.primaryContainer,
-            contentColor = if (active) AppTheme.colors.onPrimary else AppTheme.colors.primary,
-            disabledContainerColor = AppTheme.colors.disabledSurface,
-            disabledContentColor = AppTheme.colors.text.disabled,
-        )
+    fun compactAddButtonColors(active: Boolean = false): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = if (active) AppTheme.colors.primary else AppTheme.colors.primaryContainer,
+        contentColor = if (active) AppTheme.colors.onPrimary else AppTheme.colors.primary,
+        disabledContainerColor = AppTheme.colors.disabledSurface,
+        disabledContentColor = AppTheme.colors.text.disabled,
+    )
 
     @Composable
-    fun filterChipColors(): SelectableChipColors =
-        FilterChipDefaults.filterChipColors(
-            containerColor = AppTheme.colors.surfaceElevated,
-            labelColor = AppTheme.colors.text.secondary,
-            selectedContainerColor = AppTheme.colors.primaryContainer,
-            selectedLabelColor = AppTheme.colors.primary,
-            disabledContainerColor = AppTheme.colors.disabledSurface,
-            disabledLabelColor = AppTheme.colors.text.disabled,
-            disabledSelectedContainerColor = AppTheme.colors.disabledSurface,
-        )
+    fun filterChipColors(): SelectableChipColors = FilterChipDefaults.filterChipColors(
+        containerColor = AppTheme.colors.surfaceElevated,
+        labelColor = AppTheme.colors.text.secondary,
+        selectedContainerColor = AppTheme.colors.primaryContainer,
+        selectedLabelColor = AppTheme.colors.primary,
+        disabledContainerColor = AppTheme.colors.disabledSurface,
+        disabledLabelColor = AppTheme.colors.text.disabled,
+        disabledSelectedContainerColor = AppTheme.colors.disabledSurface,
+    )
 
     @Composable
     fun filterChipBorder(
         selected: Boolean,
         enabled: Boolean = true,
-    ): BorderStroke =
-        BorderStroke(
-            width = 1.dp,
-            color =
-            when {
-                !enabled -> AppTheme.colors.outline
-                selected -> AppTheme.colors.primary
-                else -> AppTheme.colors.outlineStrong
-            },
-        )
+    ): BorderStroke = BorderStroke(
+        width = 1.dp,
+        color =
+        when {
+            !enabled -> AppTheme.colors.outline
+            selected -> AppTheme.colors.primary
+            else -> AppTheme.colors.outlineStrong
+        },
+    )
 
     @Composable
-    fun textFieldColors(): TextFieldColors =
-        OutlinedTextFieldDefaults.colors(
-            focusedTextColor = AppTheme.colors.text.primary,
-            unfocusedTextColor = AppTheme.colors.text.primary,
-            disabledTextColor = AppTheme.colors.text.disabled,
-            errorTextColor = AppTheme.colors.text.primary,
-            focusedContainerColor = AppTheme.colors.surfaceElevated,
-            unfocusedContainerColor = AppTheme.colors.surfaceElevated,
-            disabledContainerColor = AppTheme.colors.disabledSurface,
-            errorContainerColor = AppTheme.colors.surfaceElevated,
-            cursorColor = AppTheme.colors.primary,
-            errorCursorColor = AppTheme.colors.status.error,
-            focusedBorderColor = AppTheme.colors.primary,
-            unfocusedBorderColor = AppTheme.colors.outlineStrong,
-            disabledBorderColor = AppTheme.colors.outline,
-            errorBorderColor = AppTheme.colors.status.error,
-            focusedLabelColor = AppTheme.colors.primary,
-            unfocusedLabelColor = AppTheme.colors.text.secondary,
-            disabledLabelColor = AppTheme.colors.text.disabled,
-            errorLabelColor = AppTheme.colors.status.error,
-            focusedPlaceholderColor = AppTheme.colors.text.secondary,
-            unfocusedPlaceholderColor = AppTheme.colors.text.secondary,
-            focusedSupportingTextColor = AppTheme.colors.text.secondary,
-            unfocusedSupportingTextColor = AppTheme.colors.text.secondary,
-            errorSupportingTextColor = AppTheme.colors.status.error,
-        )
+    fun textFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = AppTheme.colors.text.primary,
+        unfocusedTextColor = AppTheme.colors.text.primary,
+        disabledTextColor = AppTheme.colors.text.disabled,
+        errorTextColor = AppTheme.colors.text.primary,
+        focusedContainerColor = AppTheme.colors.surfaceElevated,
+        unfocusedContainerColor = AppTheme.colors.surfaceElevated,
+        disabledContainerColor = AppTheme.colors.disabledSurface,
+        errorContainerColor = AppTheme.colors.surfaceElevated,
+        cursorColor = AppTheme.colors.primary,
+        errorCursorColor = AppTheme.colors.status.error,
+        focusedBorderColor = AppTheme.colors.primary,
+        unfocusedBorderColor = AppTheme.colors.outlineStrong,
+        disabledBorderColor = AppTheme.colors.outline,
+        errorBorderColor = AppTheme.colors.status.error,
+        focusedLabelColor = AppTheme.colors.primary,
+        unfocusedLabelColor = AppTheme.colors.text.secondary,
+        disabledLabelColor = AppTheme.colors.text.disabled,
+        errorLabelColor = AppTheme.colors.status.error,
+        focusedPlaceholderColor = AppTheme.colors.text.secondary,
+        unfocusedPlaceholderColor = AppTheme.colors.text.secondary,
+        focusedSupportingTextColor = AppTheme.colors.text.secondary,
+        unfocusedSupportingTextColor = AppTheme.colors.text.secondary,
+        errorSupportingTextColor = AppTheme.colors.status.error,
+    )
 }
 
 @Composable
