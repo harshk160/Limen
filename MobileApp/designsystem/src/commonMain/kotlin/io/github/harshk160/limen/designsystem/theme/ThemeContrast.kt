@@ -46,9 +46,8 @@ private fun relativeLuminance(
     b: Double,
 ): Double = 0.2126 * linearizeChannel(r) + 0.7152 * linearizeChannel(g) + 0.0722 * linearizeChannel(b)
 
-private fun linearizeChannel(channel: Double): Double =
-    if (channel <= 0.04045) {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).pow(2.4)
-    }
+private fun linearizeChannel(channel: Double): Double = if (channel <= 0.04045) {
+    channel / 12.92
+} else {
+    ((channel + 0.055) / 1.055).pow(2.4)
+}

@@ -151,8 +151,7 @@ fun mapPaymentPanelTone(kind: PaymentPanelKind): PaymentPanelTone = when (kind) 
     PaymentPanelKind.REFUND_PENDING -> PaymentPanelTone.INFO
 }
 
-fun mapPaymentTone(payment: PaymentDto): PaymentPanelTone =
-    mapPaymentPanelTone(mapPaymentToPanelKind(payment))
+fun mapPaymentTone(payment: PaymentDto): PaymentPanelTone = mapPaymentPanelTone(mapPaymentToPanelKind(payment))
 
 sealed interface OrderStatusActionMessage {
     data object OrderJustChanged : OrderStatusActionMessage
