@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,6 +47,8 @@ import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderLine
 import io.github.harshk160.limen.core.money.calculateOrderAmounts
 import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.components.LimenDefaults
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_back
@@ -173,15 +174,16 @@ fun OrderStatusScreen(
         Divider()
 
         AnimatedVisibility(visible = uiState.isServerUnreachable) {
+            val warning = AppTheme.statusColors.warning
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = AppTheme.colors.status.errorContainer,
+                color = warning.container,
             ) {
                 Text(
                     text = stringResource(Res.string.buyer_order_status_unreachable),
                     style = AppTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = AppTheme.colors.status.error,
+                    color = warning.content,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -189,9 +191,10 @@ fun OrderStatusScreen(
 
         AnimatedVisibility(visible = uiState.actionMessage != null) {
             uiState.actionMessage?.let { message ->
+                val warning = AppTheme.statusColors.warning
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = AppTheme.colors.status.warningContainer,
+                    color = warning.container,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -202,13 +205,13 @@ fun OrderStatusScreen(
                             text = resolveActionMessageText(message),
                             style = AppTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = AppTheme.colors.status.warning,
+                            color = warning.content,
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
                         TextButton(onClick = { onUiEvent(OrderStatusUiEvent.DismissActionMessage) }) {
                             Text(
                                 text = stringResource(Res.string.shop_dashboard_dismiss),
-                                color = AppTheme.colors.status.warning,
+                                color = warning.content,
                             )
                         }
                     }
@@ -218,9 +221,10 @@ fun OrderStatusScreen(
 
         AnimatedVisibility(visible = uiState.paymentError != null) {
             uiState.paymentError?.let { error ->
+                val errorPair = AppTheme.statusColors.error
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = AppTheme.colors.status.errorContainer,
+                    color = errorPair.container,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -231,13 +235,13 @@ fun OrderStatusScreen(
                             text = resolvePaymentErrorText(error),
                             style = AppTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = AppTheme.colors.status.error,
+                            color = errorPair.content,
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
                         TextButton(onClick = { onUiEvent(OrderStatusUiEvent.DismissPaymentError) }) {
                             Text(
                                 text = stringResource(Res.string.shop_dashboard_dismiss),
-                                color = AppTheme.colors.status.error,
+                                color = errorPair.content,
                             )
                         }
                     }
@@ -280,16 +284,15 @@ fun OrderStatusScreen(
                             color = AppTheme.colors.text.primary,
                             textAlign = TextAlign.Center,
                         )
-                        Button(
+                        LimenPrimaryButton(
                             onClick = onBackToShops,
-                            shape = RoundedCornerShape(8.dp),
-                            colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = AppTheme.colors.primary,
-                                contentColor = AppTheme.colors.onPrimary,
-                            ),
+                            shape = AppTheme.shapes.medium,
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Text(text = stringResource(Res.string.buyer_order_status_back_to_shops))
+                            Text(
+                                text = stringResource(Res.string.buyer_order_status_back_to_shops),
+                                style = AppTheme.typography.button,
+                            )
                         }
                     }
                 }
@@ -379,12 +382,14 @@ fun OrderStatusScreen(
                     OrderSummaryCard(order = order)
 
                     if (uiState.canCancel) {
+                        val cancelEnabled = !uiState.isCancelling && !uiState.isPaymentActionInFlight
                         OutlinedButton(
                             onClick = { onUiEvent(OrderStatusUiEvent.CancelRequested) },
-                            enabled = !uiState.isCancelling && !uiState.isPaymentActionInFlight,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, AppTheme.colors.status.error),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            enabled = cancelEnabled,
+                            shape = AppTheme.shapes.medium,
+                            border = LimenDefaults.destructiveButtonBorder(enabled = cancelEnabled),
+                            colors = LimenDefaults.destructiveOutlinedButtonColors(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             if (uiState.isCancelling) {
                                 CircularProgressIndicator(
@@ -395,33 +400,26 @@ fun OrderStatusScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = stringResource(Res.string.buyer_order_cancelling),
-                                    color = AppTheme.colors.status.error,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTheme.typography.button,
                                 )
                             } else {
                                 Text(
                                     text = stringResource(Res.string.buyer_order_cancel_button),
-                                    color = AppTheme.colors.status.error,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTheme.typography.button,
                                 )
                             }
                         }
                     }
 
                     if (uiState.isTerminalFailure || order.status == OrderStatus.COMPLETED) {
-                        Button(
+                        LimenPrimaryButton(
                             onClick = onBackToShops,
-                            shape = RoundedCornerShape(10.dp),
-                            colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = AppTheme.colors.primary,
-                                contentColor = AppTheme.colors.onPrimary,
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = AppTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             Text(
                                 text = stringResource(Res.string.buyer_order_status_back_to_shops),
-                                fontWeight = FontWeight.SemiBold,
+                                style = AppTheme.typography.button,
                             )
                         }
                     }
@@ -474,21 +472,26 @@ private fun OrderStatusTopBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = AppTheme.colors.surfaceContainer,
+        color = AppTheme.colors.surface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) {
-                Text(text = stringResource(Res.string.buyer_back))
+            TextButton(
+                onClick = onBack,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_back),
+                    style = AppTheme.typography.button,
+                )
             }
             Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = shopName,
-                    style = AppTheme.typography.h6,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h3,
                     color = AppTheme.colors.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -517,9 +520,9 @@ private fun OrderStatusMessageCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -527,22 +530,16 @@ private fun OrderStatusMessageCard(
         ) {
             Text(
                 text = statusText,
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
                 color = AppTheme.colors.text.primary,
             )
 
             if (showPayButton && formattedPayAmount != null) {
-                Button(
+                LimenPrimaryButton(
                     onClick = onPayWithUpi,
                     enabled = isPayEnabled,
-                    shape = RoundedCornerShape(10.dp),
-                    colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = AppTheme.colors.primary,
-                        contentColor = AppTheme.colors.onPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = AppTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     if (isPaymentActionInFlight) {
                         CircularProgressIndicator(
@@ -553,12 +550,12 @@ private fun OrderStatusMessageCard(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = stringResource(Res.string.buyer_order_pay_opening_upi),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     } else {
                         Text(
                             text = stringResource(Res.string.buyer_order_pay_amount_with_upi, formattedPayAmount),
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     }
                 }
@@ -588,12 +585,8 @@ private fun PaymentStatusPanelCard(
             PaymentPanelTone.ERROR -> AppTheme.statusColors.error
         }
 
-    val secondaryBorder = BorderStroke(1.5.dp, AppTheme.colors.primary)
-    val secondaryColors =
-        ButtonDefaults.outlinedButtonColors(
-            contentColor = AppTheme.colors.primary,
-            disabledContentColor = AppTheme.colors.text.disabled,
-        )
+    val secondaryBorder = LimenDefaults.secondaryButtonBorder(enabled = !isActionInFlight)
+    val secondaryColors = LimenDefaults.secondaryButtonColors()
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -648,17 +641,10 @@ private fun PaymentStatusPanelCard(
                         )
                     }
 
-                    Button(
+                    LimenPrimaryButton(
                         onClick = onSelfReportCompleted,
                         enabled = !isActionInFlight,
                         shape = AppTheme.shapes.medium,
-                        colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primary,
-                            contentColor = AppTheme.colors.onPrimary,
-                            disabledContainerColor = AppTheme.colors.disabledSurface,
-                            disabledContentColor = AppTheme.colors.text.disabled,
-                        ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
@@ -742,17 +728,10 @@ private fun PaymentStatusPanelCard(
                 }
 
                 PaymentPanelKind.PAYMENT_FAILED -> {
-                    Button(
+                    LimenPrimaryButton(
                         onClick = onTryAgain,
                         enabled = isTryAgainEnabled,
                         shape = AppTheme.shapes.medium,
-                        colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primary,
-                            contentColor = AppTheme.colors.onPrimary,
-                            disabledContainerColor = AppTheme.colors.disabledSurface,
-                            disabledContentColor = AppTheme.colors.text.disabled,
-                        ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
@@ -805,11 +784,8 @@ private fun NoUpiAppDemoDialog(
             OutlinedButton(
                 onClick = onConfirmDemoPayment,
                 shape = AppTheme.shapes.medium,
-                border = BorderStroke(1.5.dp, AppTheme.colors.primary),
-                colors =
-                ButtonDefaults.outlinedButtonColors(
-                    contentColor = AppTheme.colors.primary,
-                ),
+                border = LimenDefaults.secondaryButtonBorder(enabled = true),
+                colors = LimenDefaults.secondaryButtonColors(),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(
@@ -819,10 +795,13 @@ private fun NoUpiAppDemoDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
                 Text(
                     text = stringResource(Res.string.buyer_order_no_upi_cancel),
-                    color = AppTheme.colors.primary,
+                    style = AppTheme.typography.button,
                 )
             }
         },
@@ -836,34 +815,42 @@ private fun DidNotPayConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.buyer_order_did_not_pay_dialog_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
             Text(
                 text = stringResource(Res.string.buyer_order_did_not_pay_dialog_body),
                 style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.text.secondary,
             )
         },
         confirmButton = {
-            Button(
+            LimenPrimaryButton(
                 onClick = onConfirm,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(text = stringResource(Res.string.buyer_order_payment_did_not_pay_button))
+                Text(
+                    text = stringResource(Res.string.buyer_order_payment_did_not_pay_button),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.buyer_back))
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_back),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
@@ -873,8 +860,8 @@ private fun DidNotPayConfirmationDialog(
 private fun PickupOtpCard(otp: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = AppTheme.colors.primary.copy(alpha = 0.14f),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.primaryContainer,
         border = BorderStroke(1.5.dp, AppTheme.colors.primary),
     ) {
         Column(
@@ -884,15 +871,14 @@ private fun PickupOtpCard(otp: String) {
         ) {
             Text(
                 text = stringResource(Res.string.buyer_order_otp_title),
-                style = AppTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = AppTheme.typography.subheading,
                 color = AppTheme.colors.primary,
             )
             Text(
                 text = otp,
-                style = AppTheme.typography.h2.copy(letterSpacing = 10.sp),
+                style = AppTheme.typography.h1.copy(fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 10.sp),
                 fontWeight = FontWeight.Bold,
-                color = AppTheme.colors.text.primary,
+                color = AppTheme.colors.primary,
                 textAlign = TextAlign.Center,
             )
             Text(
@@ -911,9 +897,9 @@ private fun OrderProgressStepperCard(stepper: OrderProgressDisplay.Stepper) {
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.45f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -932,9 +918,10 @@ private fun OrderProgressStepperCard(stepper: OrderProgressDisplay.Stepper) {
                         modifier = Modifier.width(28.dp),
                     ) {
                         val dotColor =
-                            when {
-                                isCompleted || isCurrent -> AppTheme.colors.primary
-                                else -> AppTheme.colors.outline.copy(alpha = 0.5f)
+                            if (isCompleted || isCurrent) {
+                                AppTheme.colors.primary
+                            } else {
+                                AppTheme.colors.surfaceVariant
                             }
                         Box(
                             modifier =
@@ -945,8 +932,7 @@ private fun OrderProgressStepperCard(stepper: OrderProgressDisplay.Stepper) {
                         ) {
                             Text(
                                 text = if (isCompleted) "\u2713" else "${index + 1}",
-                                style = AppTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTheme.typography.badge,
                                 color =
                                 if (isCompleted || isCurrent) {
                                     AppTheme.colors.onPrimary
@@ -961,7 +947,7 @@ private fun OrderProgressStepperCard(stepper: OrderProgressDisplay.Stepper) {
                                 if (isCompleted) {
                                     AppTheme.colors.primary
                                 } else {
-                                    AppTheme.colors.outline.copy(alpha = 0.35f)
+                                    AppTheme.colors.outline
                                 }
                             Box(
                                 modifier =
@@ -995,17 +981,17 @@ private fun OrderProgressStepperCard(stepper: OrderProgressDisplay.Stepper) {
 
 @Composable
 private fun TerminalFailureCard(failure: OrderTerminalFailure) {
+    val errorPair = AppTheme.statusColors.error
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AppTheme.colors.status.errorContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.status.error.copy(alpha = 0.5f)),
+        shape = AppTheme.shapes.large,
+        color = errorPair.container,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Text(
             text = stringResource(failureMessageRes(failure)),
-            style = AppTheme.typography.h6,
-            fontWeight = FontWeight.Bold,
-            color = AppTheme.colors.status.error,
+            style = AppTheme.typography.h3,
+            color = errorPair.content,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         )
     }
@@ -1015,9 +1001,9 @@ private fun TerminalFailureCard(failure: OrderTerminalFailure) {
 private fun OrderSummaryCard(order: OrderDto) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.45f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -1025,8 +1011,7 @@ private fun OrderSummaryCard(order: OrderDto) {
         ) {
             Text(
                 text = stringResource(Res.string.buyer_order_summary_title),
-                style = AppTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.subheading,
                 color = AppTheme.colors.text.primary,
             )
 
@@ -1076,14 +1061,13 @@ private fun SummaryAmountRow(
     ) {
         Text(
             text = label,
-            style = if (emphasized) AppTheme.typography.bodyMedium else AppTheme.typography.bodySmall,
-            fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Normal,
+            style = if (emphasized) AppTheme.typography.subheading else AppTheme.typography.bodySmall,
             color = if (emphasized) AppTheme.colors.text.primary else AppTheme.colors.text.secondary,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         Text(
             text = value,
-            style = if (emphasized) AppTheme.typography.bodyMedium else AppTheme.typography.bodySmall,
+            style = if (emphasized) AppTheme.typography.price else AppTheme.typography.bodySmall,
             fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
             color = AppTheme.colors.text.primary,
         )
@@ -1097,28 +1081,37 @@ private fun CancelOrderConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.buyer_order_cancel_dialog_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.status.error,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                shape = AppTheme.shapes.medium,
+                colors = LimenDefaults.destructiveButtonColors(),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(text = stringResource(Res.string.buyer_order_cancel_dialog_confirm))
+                Text(
+                    text = stringResource(Res.string.buyer_order_cancel_dialog_confirm),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.buyer_back))
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_back),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )

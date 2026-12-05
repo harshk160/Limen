@@ -12,16 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -47,7 +45,10 @@ import io.github.harshk160.limen.core.money.Money
 import io.github.harshk160.limen.core.money.OrderLine
 import io.github.harshk160.limen.core.money.calculateOrderAmounts
 import io.github.harshk160.limen.designsystem.components.Divider
+import io.github.harshk160.limen.designsystem.components.LimenDefaults
+import io.github.harshk160.limen.designsystem.components.LimenPrimaryButton
 import io.github.harshk160.limen.designsystem.theme.AppTheme
+import io.github.harshk160.limen.designsystem.theme.StatusColorPair
 import io.github.harshk160.limen.generated.resources.Res
 import io.github.harshk160.limen.generated.resources.buyer_back
 import io.github.harshk160.limen.generated.resources.buyer_cart_error_network
@@ -131,20 +132,25 @@ fun MyOrdersScreen(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = AppTheme.colors.surfaceContainer,
+            color = AppTheme.colors.surface,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onBack) {
-                    Text(text = stringResource(Res.string.buyer_back))
+                TextButton(
+                    onClick = onBack,
+                    colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.buyer_back),
+                        style = AppTheme.typography.button,
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(Res.string.buyer_my_orders_title),
-                    style = AppTheme.typography.h6,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.h2,
                     color = AppTheme.colors.text.primary,
                 )
             }
@@ -153,15 +159,16 @@ fun MyOrdersScreen(
         Divider()
 
         AnimatedVisibility(visible = uiState.isServerUnreachable) {
+            val warning = AppTheme.statusColors.warning
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = AppTheme.colors.status.errorContainer,
+                color = warning.container,
             ) {
                 Text(
                     text = stringResource(Res.string.buyer_order_status_unreachable),
                     style = AppTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = AppTheme.colors.status.error,
+                    color = warning.content,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -169,9 +176,10 @@ fun MyOrdersScreen(
 
         AnimatedVisibility(visible = uiState.reorderMessage != null) {
             uiState.reorderMessage?.let { message ->
+                val warning = AppTheme.statusColors.warning
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = AppTheme.colors.status.warningContainer,
+                    color = warning.container,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -182,13 +190,13 @@ fun MyOrdersScreen(
                             text = resolveReorderMessageText(message),
                             style = AppTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = AppTheme.colors.status.warning,
+                            color = warning.content,
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
                         TextButton(onClick = { onUiEvent(MyOrdersUiEvent.DismissReorderMessage) }) {
                             Text(
                                 text = stringResource(Res.string.shop_dashboard_dismiss),
-                                color = AppTheme.colors.status.warning,
+                                color = warning.content,
                             )
                         }
                     }
@@ -240,8 +248,7 @@ fun MyOrdersScreen(
                         item(key = "section_${group.section.name}") {
                             Text(
                                 text = stringResource(sectionTitleRes(group.section)),
-                                style = AppTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTheme.typography.subheading,
                                 color = AppTheme.colors.text.primary,
                                 modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
                             )
@@ -280,11 +287,13 @@ private fun MyOrderRowCard(
     onClick: () -> Unit,
     onOrderAgain: () -> Unit,
 ) {
+    val statusPair = buyerOrderStatusColors(order.status)
+
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = AppTheme.colors.surfaceContainer,
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.5f)),
+        shape = AppTheme.shapes.large,
+        color = AppTheme.colors.surface,
+        border = BorderStroke(1.dp, AppTheme.colors.outline),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -301,8 +310,7 @@ private fun MyOrderRowCard(
                 ) {
                     Text(
                         text = order.shopName,
-                        style = AppTheme.typography.h6,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTheme.typography.h3,
                         color = AppTheme.colors.text.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -316,38 +324,32 @@ private fun MyOrderRowCard(
 
                 Text(
                     text = order.amounts.customerPays.format(),
-                    style = AppTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTheme.typography.price,
                     color = AppTheme.colors.text.primary,
                 )
             }
 
-            Text(
-                text = stringResource(buyerFriendlyStatusRes(order.status)),
-                style = AppTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color =
-                when (order.status) {
-                    OrderStatus.APPROVED,
-                    OrderStatus.READY,
-                    -> AppTheme.colors.primary
-
-                    OrderStatus.REJECTED,
-                    OrderStatus.APPROVAL_TIMED_OUT,
-                    OrderStatus.PAYMENT_TIMED_OUT,
-                    OrderStatus.CANCELLED,
-                    -> AppTheme.colors.status.error
-
-                    else -> AppTheme.colors.text.secondary
-                },
-            )
+            Surface(
+                shape = AppTheme.shapes.small,
+                color = statusPair.container,
+            ) {
+                Text(
+                    text = stringResource(buyerFriendlyStatusRes(order.status)),
+                    style = AppTheme.typography.badge,
+                    color = statusPair.content,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
 
             if (showOrderAgain) {
+                val reorderEnabled = !isAnyReorderInFlight
                 OutlinedButton(
                     onClick = onOrderAgain,
-                    enabled = !isAnyReorderInFlight,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    enabled = reorderEnabled,
+                    shape = AppTheme.shapes.medium,
+                    border = LimenDefaults.secondaryButtonBorder(enabled = reorderEnabled),
+                    colors = LimenDefaults.secondaryButtonColors(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     if (isReorderingThisOrder) {
                         CircularProgressIndicator(
@@ -358,14 +360,12 @@ private fun MyOrderRowCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(Res.string.buyer_my_orders_loading_reorder),
-                            style = AppTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     } else {
                         Text(
                             text = stringResource(Res.string.buyer_my_orders_order_again),
-                            style = AppTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTheme.typography.button,
                         )
                     }
                 }
@@ -375,40 +375,69 @@ private fun MyOrderRowCard(
 }
 
 @Composable
+private fun buyerOrderStatusColors(status: OrderStatus): StatusColorPair = when (status) {
+    OrderStatus.CREATED -> AppTheme.statusColors.warning
+
+    OrderStatus.APPROVED,
+    OrderStatus.READY,
+    -> AppTheme.statusColors.brandTag
+
+    OrderStatus.PAYMENT_CONFIRMED,
+    OrderStatus.PREPARING,
+    -> AppTheme.statusColors.info
+
+    OrderStatus.COMPLETED -> AppTheme.statusColors.success
+
+    OrderStatus.REJECTED,
+    OrderStatus.APPROVAL_TIMED_OUT,
+    OrderStatus.PAYMENT_TIMED_OUT,
+    OrderStatus.CANCELLED,
+    -> AppTheme.statusColors.error
+}
+
+@Composable
 private fun ReplaceCartConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        shape = AppTheme.shapes.extraLarge,
         title = {
             Text(
                 text = stringResource(Res.string.buyer_my_orders_replace_cart_title),
-                style = AppTheme.typography.h6,
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.h3,
+                color = AppTheme.colors.text.primary,
             )
         },
         text = {
             Text(
                 text = stringResource(Res.string.buyer_my_orders_replace_cart_body),
                 style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.text.secondary,
             )
         },
         confirmButton = {
-            Button(
+            LimenPrimaryButton(
                 onClick = onConfirm,
-                colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primary,
-                    contentColor = AppTheme.colors.onPrimary,
-                ),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(text = stringResource(Res.string.buyer_my_orders_replace_cart_confirm))
+                Text(
+                    text = stringResource(Res.string.buyer_my_orders_replace_cart_confirm),
+                    style = AppTheme.typography.button,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.buyer_my_orders_replace_cart_keep))
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.colors.primary),
+            ) {
+                Text(
+                    text = stringResource(Res.string.buyer_my_orders_replace_cart_keep),
+                    style = AppTheme.typography.button,
+                )
             }
         },
     )
