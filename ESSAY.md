@@ -1,6 +1,4 @@
-# Essay (300 words max) — fill the [brackets] and delete this line
-
-**Background.** [≈60 words: your program, university and year; coding experience (languages, backend, cloud/AWS); one earlier project; hobbies only if relevant.]
+**Background.** From [City], India, I am a fourth-year B.E. Computer Science and Engineering student drawn to how computers and systems operate rather than pure software coding. I enjoy turning everyday problems into working tools built under my own direction, and I am currently focused on building a career in cloud engineering. Earlier, I completed an undergraduate research project whose paper is currently under journal review.
 
 **The idea.** Long queues at campus food counters waste break time. Limen lets a student order ahead: the shop approves within a time window, the student pays, the shop prepares, and a 4-digit pickup code closes the order. Timeouts are enforced by the server, and a timed-out order can be repeated in one tap. Money is never trusted from a client: prices come from the server's menu, amounts are integer paise, and a UPI app's "success" is only a claim. Verification is simulated and clearly labeled, because a real payment arrangement needs business registration I don't have yet. My real UPI tests showed the handoff works but no transfer completed, and I documented that honestly instead of hiding it.
 
