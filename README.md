@@ -16,7 +16,7 @@ Limen is my entry for the Kotlin Multiplatform Contest 2026/27. It is a working 
 | ![Payment panel](docs/img/buyer-payment-demo.png) | ![Menu](docs/img/shop-menu.png) |
 | ![Pickup code](docs/img/buyer-pickup-code.png) | |
 
-**Demo video (3–5 min):** <!-- TODO(owner): paste the link -->
+**Demo video (3–5 min):** [Watch demo on YouTube (3:28)](https://youtu.be/67uyuV_F_A8)
 
 ## What is shared (the Kotlin Multiplatform part)
 
